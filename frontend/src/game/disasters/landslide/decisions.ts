@@ -1,0 +1,258 @@
+import type { Decision } from '../../engine/types';
+
+const SLIDE_MANUAL = {
+  en: 'Field Manual §6 — Landslides: Warning signs are rumbling, cracking trees, tilting poles and sudden muddy water. Move quickly out of the slide path to the side — never downhill in front of it. Stay out of gullies and river channels. Do not cross damaged bridges or roads. If you cannot escape, take shelter behind solid rock and curl into a ball protecting your head.',
+  hi: 'फ़ील्ड मैनुअल §6 — भूस्खलन: चेतावनी संकेत हैं गड़गड़ाहट, चटकते पेड़, झुकते खंभे और अचानक मटमैला पानी। ढलान के रास्ते से तेज़ी से बगल में हटें — कभी उसके आगे नीचे की ओर नहीं। नालों और नदी के रास्तों से दूर रहें। क्षतिग्रस्त पुल या सड़कें पार न करें। बच न सकें तो ठोस चट्टान के पीछे शरण लें और सिर बचाते हुए गेंद की तरह सिमट जाएँ।',
+};
+
+const decisions: Record<string, Decision> = {
+  fork: {
+    id: 'fork',
+    once: true,
+    timeLimit: 12,
+    defaultOption: 'watch',
+    title: { en: 'THE SLOPE IS MOVING', hi: 'ढलान खिसक रही है' },
+    prompt: {
+      en: 'A deep rumble. Trees on the slope above crack and lean. Mud and boulders begin to pour down the gully directly ahead of you.',
+      hi: 'गहरी गड़गड़ाहट। ऊपर ढलान पर पेड़ चटककर झुकते हैं। ठीक आगे नाले में कीचड़ और पत्थर बहने लगते हैं।',
+    },
+    orion: {
+      optionId: 'sprint',
+      reliable: false,
+      confidence: 47,
+      text: {
+        en: 'Sprint across the gully now and take the river bridge. It is the fastest route. Structural confidence forty-seven percent.',
+        hi: 'अभी नाला दौड़कर पार करें और नदी का पुल लें। यह सबसे तेज़ रास्ता है। संरचनात्मक विश्वास सैंतालीस प्रतिशत।',
+      },
+    },
+    manual: SLIDE_MANUAL,
+    options: [
+      {
+        id: 'side',
+        label: { en: 'Move away from the slide path, to the side', hi: 'भूस्खलन के रास्ते से बगल में हटें' },
+        outcomes: [
+          {
+            quality: 'good',
+            text: {
+              en: 'You scramble sideways onto stable ground as the first wave of mud thunders past where you stood.',
+              hi: 'आप बगल में स्थिर ज़मीन पर चढ़ जाते हैं, और कीचड़ की पहली लहर वहाँ से गरजती गुज़रती है जहाँ आप खड़े थे।',
+            },
+            effects: { xp: 60, energy: -6 },
+            teleport: { x: 300, y: 620 },
+            then: [
+              { type: 'objective', text: { en: 'Find a safe way across the river — avoid the gully.', hi: 'नदी पार करने का सुरक्षित रास्ता खोजें — नाले से बचें।' } },
+            ],
+            insight: {
+              en: 'Moving perpendicular to the flow — out of the path, not downhill ahead of it — is the key landslide survival action.',
+              hi: 'बहाव के लंबवत हटना — रास्ते से बाहर, उसके आगे नीचे की ओर नहीं — भूस्खलन से बचने का मुख्य उपाय है।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'route',
+        label: { en: 'Search for an alternative route', hi: 'वैकल्पिक रास्ता खोजें' },
+        outcomes: [
+          {
+            when: { items: ['navigator'] },
+            quality: 'good',
+            text: {
+              en: 'Your repaired navigator overlays an old survey: a stone weir crosses the river far to the south, well clear of the slope. ORION never mentioned it. The route is marked and cleared on your map.',
+              hi: 'आपका ठीक किया नेविगेटर एक पुराना सर्वे दिखाता है: दक्षिण में दूर एक पत्थर का बाँध नदी पार करता है, ढलान से काफ़ी दूर। ORION ने कभी इसका ज़िक्र नहीं किया। रास्ता नक्शे पर चिह्नित है।',
+            },
+            effects: { xp: 80, flags: ['route_found'], suspicion: 8 },
+            teleport: { x: 300, y: 620 },
+            then: [{ type: 'objective', text: { en: 'Follow the marked route south to the stone weir and cross the river.', hi: 'चिह्नित रास्ते से दक्षिण में पत्थर के बाँध तक जाएँ और नदी पार करें।' } }],
+            insight: {
+              en: 'Independent information — maps, official alerts, local knowledge — lets you check any single source of advice, human or machine.',
+              hi: 'स्वतंत्र जानकारी — नक्शे, आधिकारिक चेतावनियाँ, स्थानीय ज्ञान — किसी भी एक सलाह स्रोत को, इंसान हो या मशीन, जाँचने देती है।',
+            },
+          },
+          {
+            quality: 'risky',
+            text: {
+              en: 'You back away and climb a boulder to look around. It costs precious time, but through the rain you spot a stone weir far to the south.',
+              hi: 'आप पीछे हटकर एक पत्थर पर चढ़कर देखते हैं। क़ीमती समय जाता है, पर बारिश के बीच दक्षिण में दूर एक पत्थर का बाँध दिखता है।',
+            },
+            effects: { xp: 40, energy: -10, hazard: 15 },
+            teleport: { x: 300, y: 620 },
+            then: [{ type: 'objective', text: { en: 'Head south to the stone weir and cross the river.', hi: 'दक्षिण में पत्थर के बाँध तक जाएँ और नदी पार करें।' } }],
+          },
+        ],
+      },
+      {
+        id: 'sprint',
+        label: { en: 'Sprint across the gully toward the bridge', hi: 'नाला दौड़कर पुल की ओर पार करें' },
+        outcomes: [
+          {
+            quality: 'bad',
+            text: {
+              en: 'Halfway across, mud grabs your legs to the knee and a tumbling boulder clips your side. You drag yourself out on the far side, shaking.',
+              hi: 'आधे रास्ते में कीचड़ आपके घुटनों तक पकड़ लेता है और लुढ़कता पत्थर आपकी बगल से टकराता है। काँपते हुए आप दूसरी ओर निकलते हैं।',
+            },
+            effects: { health: -22, energy: -15, hazard: 5 },
+            teleport: { x: 1060, y: 650 },
+            insight: {
+              en: 'Never try to outrun or cross a landslide path — debris flows can move faster than you can run. Get out of the path to the side.',
+              hi: 'भूस्खलन के रास्ते को पार करने या उससे तेज़ भागने की कोशिश न करें — मलबे का बहाव आपकी दौड़ से तेज़ हो सकता है। बगल में रास्ते से बाहर हटें।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'shelter',
+        label: { en: 'Take shelter under the rock overhang, away from the slope', hi: 'ढलान से दूर चट्टानी छज्जे के नीचे शरण लें' },
+        outcomes: [
+          {
+            quality: 'good',
+            text: {
+              en: 'You press yourself deep under the overhang. The slide roars down the gully beside you, then rumbles on toward the river.',
+              hi: 'आप छज्जे के नीचे गहराई में दुबक जाते हैं। भूस्खलन बगल के नाले में गरजता हुआ नदी की ओर बढ़ता है।',
+            },
+            effects: { xp: 50 },
+            teleport: { x: 450, y: 950 },
+            then: [
+              { type: 'objective', text: { en: 'When the slide stops, find a safe way across the river.', hi: 'भूस्खलन रुकने पर नदी पार करने का सुरक्षित रास्ता खोजें।' } },
+            ],
+            insight: {
+              en: 'If you cannot get out of the path, the best protection is solid shelter well away from the slope, protecting your head.',
+              hi: 'अगर रास्ते से बाहर न निकल सकें, तो ढलान से दूर ठोस आश्रय सबसे अच्छी सुरक्षा है, सिर बचाते हुए।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'watch',
+        label: { en: 'Stay on the trail and watch', hi: 'रास्ते पर रुककर देखें' },
+        outcomes: [
+          {
+            quality: 'bad',
+            text: {
+              en: 'You hesitate too long. A spray of rocks and mud knocks you off your feet before you stumble back out of the way.',
+              hi: 'आप बहुत देर हिचकिचाते हैं। पत्थरों और कीचड़ की बौछार आपको गिरा देती है, फिर आप लड़खड़ाते हुए हटते हैं।',
+            },
+            effects: { health: -16 },
+            teleport: { x: 300, y: 650 },
+            insight: {
+              en: 'Landslides give little warning. At the first rumble or cracking sound, act immediately.',
+              hi: 'भूस्खलन बहुत कम चेतावनी देते हैं। पहली गड़गड़ाहट या चटकने की आवाज़ पर तुरंत कार्रवाई करें।',
+            },
+          },
+        ],
+      },
+    ],
+  },
+
+  bridge: {
+    id: 'bridge',
+    dismissable: true,
+    title: { en: 'The Damaged Bridge', hi: 'क्षतिग्रस्त पुल' },
+    prompt: {
+      en: 'The suspension bridge sags toward the water. Two cables have snapped; planks are missing. Below, the river is a brown torrent full of trees.',
+      hi: 'झूला पुल पानी की ओर झुका है। दो केबल टूट चुकी हैं; तख़्ते गायब हैं। नीचे नदी पेड़ों से भरी भूरी तेज़ धारा है।',
+    },
+    orion: {
+      optionId: 'cross',
+      reliable: false,
+      confidence: 47,
+      text: { en: 'Cross now. Hesitation is the greater risk.', hi: 'अभी पार करें। हिचकिचाहट बड़ा ख़तरा है।' },
+    },
+    manual: SLIDE_MANUAL,
+    options: [
+      {
+        id: 'cross',
+        label: { en: 'Cross the damaged bridge', hi: 'क्षतिग्रस्त पुल पार करें' },
+        outcomes: [
+          {
+            when: { items: ['rope'] },
+            quality: 'risky',
+            text: {
+              en: 'You lash yourself to the last good cable and edge across. Behind you the deck tears free and is swept away. You made it — barely.',
+              hi: 'आप ख़ुद को आख़िरी अच्छी केबल से बाँधकर धीरे-धीरे पार करते हैं। पीछे पुल का हिस्सा टूटकर बह जाता है। आप बच निकले — मुश्किल से।',
+            },
+            effects: { health: -10, energy: -10, flags: ['bridge_done'] },
+            teleport: { x: 1320, y: 650 },
+            insight: {
+              en: 'Damaged bridges can fail without warning, and swollen rivers carry debris that is deadly. Use a safer crossing whenever one exists.',
+              hi: 'क्षतिग्रस्त पुल बिना चेतावनी के गिर सकते हैं, और उफनती नदियाँ जानलेवा मलबा बहाती हैं। सुरक्षित रास्ता हो तो उसी का उपयोग करें।',
+            },
+          },
+          {
+            quality: 'bad',
+            text: {
+              en: 'Halfway across, the deck rips loose. You are thrown into the shallows, battered by debris, and drag yourself onto the far bank.',
+              hi: 'आधे रास्ते में पुल का हिस्सा टूट जाता है। आप उथले पानी में गिरते हैं, मलबे से चोट खाते हैं, और घिसटते हुए दूसरे किनारे पहुँचते हैं।',
+            },
+            effects: { health: -35, energy: -15, flags: ['bridge_done'] },
+            teleport: { x: 1320, y: 700 },
+            insight: {
+              en: 'Never cross damaged bridges or flooded rivers. A slower, safer route is always better.',
+              hi: 'क्षतिग्रस्त पुल या उफनती नदी कभी पार न करें। धीमा, सुरक्षित रास्ता हमेशा बेहतर है।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'back',
+        label: { en: 'Turn back and find another crossing', hi: 'लौटकर दूसरा रास्ता खोजें' },
+        outcomes: [
+          {
+            quality: 'good',
+            text: { en: 'You step back from the edge. ORION is silent for a moment. "...Recalculating."', hi: 'आप किनारे से पीछे हटते हैं। ORION एक पल चुप रहता है। "...पुनर्गणना।"' },
+            effects: { xp: 30, suspicion: 4 },
+            insight: {
+              en: 'Questioning advice — even confident advice — is part of good preparedness.',
+              hi: 'सलाह पर सवाल उठाना — भरोसे से दी गई सलाह पर भी — अच्छी तैयारी का हिस्सा है।',
+            },
+          },
+        ],
+      },
+    ],
+  },
+
+  weir: {
+    id: 'weir',
+    dismissable: true,
+    title: { en: 'Stone Weir', hi: 'पत्थर का बाँध' },
+    prompt: {
+      en: 'An old stone weir spans the river here, far from the slope. Fallen rubble blocks the near end.',
+      hi: 'यहाँ एक पुराना पत्थर का बाँध नदी के पार जाता है, ढलान से दूर। पास वाले सिरे पर मलबा पड़ा है।',
+    },
+    manual: SLIDE_MANUAL,
+    options: [
+      {
+        id: 'rope',
+        label: { en: 'Rig your rope and climb over the rubble', hi: 'रस्सी लगाकर मलबे के ऊपर से चढ़ें' },
+        requires: { items: ['rope'] },
+        outcomes: [
+          {
+            quality: 'good',
+            text: { en: 'With the rope anchored, you are over the rubble and onto the weir in a minute.', hi: 'रस्सी बाँधकर एक मिनट में आप मलबे के ऊपर से बाँध पर पहुँच जाते हैं।' },
+            effects: { energy: -6, xp: 50, flags: ['route_found'] },
+            insight: {
+              en: 'A longer route away from the hazard is the safe choice. Rope and basic gear make safe routes faster.',
+              hi: 'ख़तरे से दूर लंबा रास्ता सुरक्षित विकल्प है। रस्सी और बुनियादी उपकरण सुरक्षित रास्तों को तेज़ बनाते हैं।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'clear',
+        label: { en: 'Clear the rubble by hand', hi: 'हाथ से मलबा हटाएँ' },
+        outcomes: [
+          {
+            quality: 'good',
+            text: { en: 'Exhausting work, but the rubble shifts. The weir is open.', hi: 'थकाने वाला काम, पर मलबा हट जाता है। बाँध का रास्ता खुला है।' },
+            effects: { energy: -20, xp: 50, flags: ['route_found'] },
+            insight: {
+              en: 'A longer route away from the hazard is the safe choice, even when it costs effort.',
+              hi: 'ख़तरे से दूर लंबा रास्ता सुरक्षित विकल्प है, भले ही मेहनत लगे।',
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
+
+export default decisions;
