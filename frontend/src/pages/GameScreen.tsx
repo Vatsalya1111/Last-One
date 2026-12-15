@@ -141,9 +141,13 @@ export default function GameScreen() {
   // Talking to ORION needs the mouse, but the flood doesn't wait.
   useEffect(() => {
     if (!spec || !chatOpen) return;
+    pointer.free = true;
     releaseKeys();
     releasePointer();
-    return () => pointer.capture();
+    return () => {
+      pointer.free = false;
+      pointer.capture();
+    };
   }, [spec, chatOpen]);
   // Changing the graphics preset rebuilds the 3D canvas in place; the mission carries on.
   const worldKey = `${session}-${graphics}`;
@@ -232,7 +236,8 @@ export default function GameScreen() {
             </div>
           }
         >
-          <div ref={areaRef} className="absolute inset-0 touch-none select-none">
+          {/* Clicking the world means playing on: otherwise the chat would take the keys again when ORION answers. */}
+          <div ref={areaRef} className="absolute inset-0 touch-none select-none" onPointerDown={() => setChatOpen(false)}>
             <Suspense fallback={null}>
               <MissionWorld key={worldKey} engine={engine} spec={spec} graphics={graphics} />
             </Suspense>

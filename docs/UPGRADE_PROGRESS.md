@@ -30,7 +30,7 @@ Phases 1 to 6 are on `main` and on the live site, released after the owner's rev
 
 ## Done
 
-**Controls.** One mouse rule for every 3D mission. The mouse comes back by itself after dialogs, the inventory, the pause menu and chat. Mouse speed and invert settings. Where a browser refuses to capture the mouse, plain movement still turns the camera, resting at the screen edge keeps turning, and ← → turn too. Jumps after a slow frame can't swing the view.
+**Controls.** One mouse rule for every 3D mission. The mouse comes back by itself after dialogs, the inventory, the pause menu and chat. Mouse speed and invert settings. Where a browser refuses to capture the mouse, plain movement still turns the camera, resting at the screen edge keeps turning, and ← → turn too. Jumps after a slow frame can't swing the view. A click does what E does, an E press just before reaching something still counts, the mouse also comes back after Esc, and it can't stay captured behind a dialog.
 
 **Introduction.** A 75-second film made in real time: the ship, NASA maps of Earth by day and night, comet fragment, blackout of the cities, breakup, re-entry, title. Dialogue in English and Hindi, sound, skip with Esc. Devices that can't play it, or fall under 18 FPS, see stills from the film instead.
 
@@ -51,7 +51,7 @@ Phases 1 to 6 are on `main` and on the live site, released after the owner's rev
 
 ## Tests
 
-196 of 196 automated tests pass (34 new since the upgrade began). Played in Chrome with real keys and clicks:
+207 of 207 automated tests pass (45 new since the upgrade began). Played in Chrome with real keys and clicks:
 - the film, skip, natural end, Hindi and stills;
 - Mission 001 carefully and recklessly (54, Risky), on into the flood with the injuries getting worse;
 - the gate with fresh legs, tired legs, a cut hand and waiting; the same for choices in the earthquake and landslide;

@@ -36,11 +36,25 @@ export const input = {
   crouch: false,
   /** Seconds a jump press stays valid, so pressing just before landing still jumps. */
   jump: 0,
-  interact: false,
+  /** Seconds an E press (or click) stays valid, so pressing just before reaching something still works. */
+  interact: 0,
 };
+export const PRESS = 0.6;
 
-/** Let go of the mouse on purpose (opening a panel), without that counting as a pause. `capture` takes it back. */
-export const pointer = { expected: false, capture: () => {} };
+/** Takes a pending press if there is something to use it on. A press made during a short animation waits for its end. */
+export function takePress(reachable: boolean, busy: boolean, dt: number) {
+  if (input.interact <= 0 || busy) return false;
+  if (!reachable) {
+    input.interact = Math.max(0, input.interact - dt);
+    return false;
+  }
+  input.interact = 0;
+  return true;
+}
+
+/** Let go of the mouse on purpose (opening a panel), without that counting as a pause. `capture` takes it back.
+ *  `free` keeps the mouse with the interface while the world goes on, for talking to ORION. */
+export const pointer = { expected: false, free: false, capture: () => {} };
 export function releasePointer() {
   if (!document.pointerLockElement) return;
   pointer.expected = true;
@@ -48,7 +62,7 @@ export function releasePointer() {
 }
 
 export function releaseKeys() {
-  Object.assign(input, { forward: false, back: false, left: false, right: false, sprint: false, jump: 0, interact: false });
+  Object.assign(input, { forward: false, back: false, left: false, right: false, sprint: false, jump: 0, interact: 0 });
 }
 
 interface WorldUI {

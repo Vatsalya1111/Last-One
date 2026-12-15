@@ -1,7 +1,8 @@
 /** In-game HUD. Reads runtime and player state; the world stays visible in the middle. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Droplet, Heart, Lock, Pause, Volume2, VolumeX, Wind, Zap, Utensils } from 'lucide-react';
+import { AlertTriangle, Droplet, Heart, Lock, Mouse as MouseIcon, Pause, Volume2, VolumeX, Wind, Zap, Utensils } from 'lucide-react';
+import { useWorld } from '../../game/world3d/state';
 import { INJURIES } from '../../game/engine/consequences';
 import type { DisasterEngine } from '../../game/engine/DisasterEngine';
 import { useRuntime } from '../../game/engine/runtimeStore';
@@ -197,6 +198,7 @@ const HINTS: [string, DictKey][] = [
 function Prompt({ engine }: { engine: DisasterEngine }) {
   const { t, p } = useT();
   const prompt = useRuntime((s) => s.prompt);
+  const captured = useWorld((s) => s.captured);
   const obj = prompt && engine.cfg.objects.find((o) => o.id === prompt.id);
   if (prompt && obj) {
     return (
@@ -204,7 +206,10 @@ function Prompt({ engine }: { engine: DisasterEngine }) {
         onClick={() => engine.interact(obj)}
         className={`hud-panel pointer-events-auto flex max-w-44 items-center gap-3 px-3 py-2 text-left sm:max-w-64 ${prompt.locked ? '' : '!border-accent'}`}
       >
-        <span className="key !h-7 !min-w-7 !text-base">E</span>
+        <span className="flex items-center gap-1.5">
+          <span className="key !h-7 !min-w-7 !text-base">E</span>
+          {captured && <MouseIcon size={18} className="text-bone/80" aria-label={t('hud.orClick')} />}
+        </span>
         <span className="leading-tight">
           <span className={`flex items-center gap-1 text-sm ${prompt.locked ? 'text-bone/70' : 'text-accent'}`}>
             {prompt.locked && <Lock size={12} />}

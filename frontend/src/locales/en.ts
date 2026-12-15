@@ -333,6 +333,7 @@ const en = {
   'hud.tag.thirsty': 'Dehydrated',
   'hud.tag.weak': 'Exhausted',
   'hud.tag.hungry': 'Hungry',
+  'hud.orClick': 'or click',
   'hud.act.item': 'Collect',
   'hud.act.log': 'Read',
   'hud.act.decision': 'Examine',

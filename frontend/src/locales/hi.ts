@@ -334,6 +334,7 @@ const hi: Dict = {
   'hud.tag.thirsty': 'पानी की कमी',
   'hud.tag.weak': 'थकावट',
   'hud.tag.hungry': 'भूखे',
+  'hud.orClick': 'या क्लिक करें',
   'hud.act.item': 'उठाएँ',
   'hud.act.log': 'पढ़ें',
   'hud.act.decision': 'जाँचें',

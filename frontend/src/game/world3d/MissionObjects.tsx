@@ -13,7 +13,7 @@ import { useGame } from '../../store/gameStore';
 import { useT, type L } from '../../locales/i18n';
 import { Model } from './Environment';
 import { nearestObject } from './reach';
-import { input, player, useWorld } from './state';
+import { input, player, takePress, useWorld } from './state';
 import { placeOf, type Vec3, type View, type World3DSpec } from './spec';
 
 type Part = [color: string, size: Vec3, at: Vec3, rot?: Vec3];
@@ -384,10 +384,10 @@ export function MissionObjects({ engine, spec }: { engine: DisasterEngine; spec:
   const found = useGame((s) => s.progress.discoveries);
   const under = useWorld((s) => s.under);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const rt = useRuntime.getState();
     if (rt.modal) {
-      input.interact = false;
+      input.interact = 0;
       return;
     }
     const near = under ? null : nearestObject(engine, spec, player.pos);
@@ -397,9 +397,7 @@ export function MissionObjects({ engine, spec }: { engine: DisasterEngine; spec:
       const locked = !engine.check(near.requires);
       if (rt.prompt?.id !== near.id || rt.prompt.locked !== locked) rt.set({ prompt: { id: near.id, kind: near.kind, label: near.label, locked } });
     }
-    if (!input.interact) return;
-    input.interact = false;
-    if (!near || player.action?.lock) return;
+    if (!takePress(!!near, !!player.action?.lock, dt) || !near) return;
     const [x, , z] = placeOf(spec, near);
     player.facing = Math.atan2(x - player.pos.x, z - player.pos.z);
     if (near.kind === 'item' && !player.swimming) player.action = { clip: 'pickup', left: 0.6, lock: true };

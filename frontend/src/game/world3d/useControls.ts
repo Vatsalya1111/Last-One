@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useSettings } from '../../store/settingsStore';
 import { TURN, turnView } from './motion';
-import { input, pointer, releaseKeys, releasePointer, useWorld, view } from './state';
+import { PRESS, input, pointer, releaseKeys, releasePointer, useWorld, view } from './state';
 
 const HOLD: Record<string, 'forward' | 'back' | 'left' | 'right' | 'sprint'> = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint',
@@ -10,6 +10,7 @@ const HOLD: Record<string, 'forward' | 'back' | 'left' | 'right' | 'sprint'> = {
 /**
  * Keyboard, mouse look and zoom, the same in every 3D mission. The pointer is captured on the first click and
  * taken back by itself after every dialog, so a decision never leaves the player without a camera.
+ * While it is captured there is no cursor to click the prompt with, so a click does what E does.
  * Where the browser refuses to capture it, the camera still follows the mouse, and keeps turning while the
  * cursor rests at the left or right edge. The left and right arrow keys turn as well, for laptops whose
  * touchpad switches off while keys are held.
@@ -34,6 +35,8 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
       const typing = document.activeElement?.tagName;
       if (typing === 'INPUT' || typing === 'TEXTAREA') return;
       if (ui().paused || e.ctrlKey || e.metaKey || e.altKey) return;
+      // After Escape the browser only gives the mouse back once the player does something.
+      if (!e.repeat && !refused) capture();
       const hold = HOLD[e.code];
       if (hold) input[hold] = true;
       else if (e.code === 'ArrowLeft') keyTurn = 1;
@@ -43,7 +46,7 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
       } else if (e.repeat) return;
       else if (e.code === 'KeyC') input.crouch = !input.crouch;
       else if (e.code === 'KeyX') input.walk = !input.walk;
-      else if (e.code === 'KeyE') input.interact = true;
+      else if (e.code === 'KeyE') input.interact = PRESS;
       else return;
       e.preventDefault();
     };
@@ -55,18 +58,35 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
     // The first movement after capturing can be the jump of the cursor to the middle of the screen.
     let settle = false;
     const locked = () => document.pointerLockElement === el;
-    const capture = () => {
-      if (locked() || ui().paused || !ui().ready || !document.hasFocus() || !matchMedia('(any-pointer: fine)').matches) return;
+    /** This browser doesn't capture the mouse even when the player clicks. */
+    let refused = false;
+    let again = 0;
+    const capture = (clicked = false) => {
+      clearTimeout(again);
+      if (locked() || ui().paused || pointer.free || !ui().ready || !document.hasFocus() || !matchMedia('(any-pointer: fine)').matches) return;
       // Raw mouse input has no system acceleration; not every browser offers it. Refused in some embedded browsers.
       const ask = (o?: object) => Promise.resolve((el.requestPointerLock as (o?: object) => Promise<void> | void).call(el, o));
       void ask({ unadjustedMovement: true })
         .catch(() => ask())
-        .catch(() => undefined);
+        .catch(() => {
+          if (clicked) refused = true;
+          // Chrome refuses for about a second after Escape.
+          else if (!refused) again = window.setTimeout(retry, 1300);
+        });
     };
-    pointer.capture = capture;
+    let retries = 0;
+    const retry = () => {
+      if (retries++ < 2) capture();
+    };
+    pointer.capture = () => {
+      retries = 0;
+      capture();
+    };
     const pointerDown = (e: PointerEvent) => {
       if (ui().paused) return;
-      if (e.pointerType === 'mouse') capture();
+      if (e.pointerType !== 'mouse') return;
+      if (e.button === 0 && (locked() || refused)) input.interact = PRESS;
+      capture(true);
     };
     const move = (e: PointerEvent) => {
       if (ui().paused || e.pointerType === 'touch') return;
@@ -102,6 +122,11 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
     // The browser uses Escape to release the pointer and doesn't report the key, so pause then.
     let wasLocked = false;
     const lockChange = () => {
+      // Granted too late: a dialog has opened since, and it needs the cursor.
+      if (locked() && (ui().paused || pointer.free)) {
+        releasePointer();
+        return;
+      }
       if (wasLocked && !locked() && !pointer.expected && !ui().paused) pause.current();
       pointer.expected = false;
       if (locked() && !wasLocked) settle = true;
@@ -118,7 +143,7 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
         releasePointer();
       }
       // Back from a dialog or menu, or the world has just appeared: take the mouse again.
-      if ((!s.paused && prev.paused) || (s.ready && !prev.ready)) capture();
+      if ((!s.paused && prev.paused) || (s.ready && !prev.ready)) pointer.capture();
     });
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -130,6 +155,7 @@ export function useControls(area: RefObject<HTMLElement | null>, onPause: () => 
     document.addEventListener('pointerlockchange', lockChange);
     return () => {
       unsubscribe();
+      clearTimeout(again);
       pointer.capture = () => {};
       blur();
       releasePointer();
