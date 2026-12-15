@@ -257,7 +257,7 @@ export function Fissures({ engine, pits, quality }: { engine: DisasterEngine; pi
     const half = near.box.size[2] / 2;
     player.warp = near.out(Math.min(near.box.at[2] + half, Math.max(near.box.at[2] - half, z)));
     player.action = { clip: 'kneel', left: 0.9, lock: true };
-    useGame.getState().applyEffects({ health: -8 }, { silent: true });
+    engine.strike('fall', 8);
     sfx('damage');
     toast(pNow({ en: 'You fell into the fissure and climbed out. Go around it.', hi: 'आप दरार में गिरे और बाहर निकले। इसके किनारे से जाएँ।' }), 'bad');
   });

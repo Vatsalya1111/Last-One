@@ -39,8 +39,8 @@ export const input = {
   interact: false,
 };
 
-/** Let go of the mouse on purpose (opening a panel), without that counting as a pause. */
-export const pointer = { expected: false };
+/** Let go of the mouse on purpose (opening a panel), without that counting as a pause. `capture` takes it back. */
+export const pointer = { expected: false, capture: () => {} };
 export function releasePointer() {
   if (!document.pointerLockElement) return;
   pointer.expected = true;
@@ -59,6 +59,8 @@ interface WorldUI {
   fps: number;
   /** Render resolution relative to the screen, 1 = native. */
   dpr: number;
+  /** The mouse turns the camera. When false, the interface says how to take control. */
+  captured: boolean;
   /** Id of the table the player is sheltering under. */
   under: string | null;
   /** Supply crate in reach. */
@@ -69,7 +71,7 @@ interface WorldUI {
   done: (t: keyof WorldUI['tasks']) => void;
 }
 
-const fresh = { ready: false, paused: false, stamina: 100, exhausted: false, fps: 0, dpr: 1, under: null, near: null, searched: [], tasks: { sprint: false, jump: false, crouch: false, roof: false } };
+const fresh = { ready: false, paused: false, stamina: 100, exhausted: false, fps: 0, dpr: 1, captured: false, under: null, near: null, searched: [], tasks: { sprint: false, jump: false, crouch: false, roof: false } };
 
 /** What the interface shows; changes a few times a second at most. */
 export const useWorld = create<WorldUI>((set, get) => ({
@@ -85,5 +87,6 @@ export function resetWorld(spawn: Vec3, yaw = 0) {
   Object.assign(view, { yaw, pitch: 0.16, distance: 3.4 });
   releaseKeys();
   Object.assign(input, { walk: false, crouch: false });
-  useWorld.setState(fresh);
+  // The mouse may still be held from the mission before.
+  useWorld.setState({ ...fresh, captured: useWorld.getState().captured });
 }

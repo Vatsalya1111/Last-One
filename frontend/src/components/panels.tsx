@@ -36,7 +36,9 @@ export function MissionsPanel({ onClose }: { onClose: () => void }) {
               </div>
               <span className="text-xs text-mute">{t(c.titleKey)}</span>
               {done && c.scenario && progress.completed[c.scenario] && (
-                <span className="font-display text-xs text-amber-300">{progress.completed[c.scenario].score}</span>
+                <span className="font-display text-lg text-bone/80">
+                  {progress.completed[c.scenario].grade ? `${t(`rep.${progress.completed[c.scenario].grade!}` as DictKey)}, ${progress.completed[c.scenario].rating}/100` : progress.completed[c.scenario].score}
+                </span>
               )}
             </li>
           );
@@ -216,6 +218,12 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <Row label={t('set.world3d')}>
         {!can3D() && <span className="text-xs text-mute">{t('set.world3dUnsupported')}</span>}
         <Toggle label={t('set.world3d')} on={s.world3d && can3D()} onChange={(v) => s.set({ world3d: v && can3D() })} />
+      </Row>
+      <Row label={t('set.mouseSpeed')}>
+        <Slider label={t('set.mouseSpeed')} value={(s.mouseSpeed - 0.25) / 2.25} onChange={(v) => s.set({ mouseSpeed: Math.round((0.25 + v * 2.25) * 100) / 100 })} />
+      </Row>
+      <Row label={t('set.invertY')}>
+        <Toggle label={t('set.invertY')} on={s.invertY} onChange={(v) => s.set({ invertY: v })} />
       </Row>
       <Row label={t('set.aiVoice')}>
         {!voiceSupported() && <span className="text-xs text-mute">{t('set.voiceUnsupported')}</span>}

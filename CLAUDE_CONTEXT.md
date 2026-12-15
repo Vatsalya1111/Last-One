@@ -5,6 +5,9 @@ Concise context for future sessions. Keep it in step with the code. Last updated
 ## 3D upgrade: where it stands
 The user asked for a phased conversion to a third-person 3D game (React Three Fiber 9, drei 10, rapier 2). **Phases 1 (HUD), 2 (3D test area), 3 (flood in 3D) and 4 (earthquake and landslide in 3D) are done on branch `phase-1-hud`. Phase 5 (polish) must not start without the user's approval.** `GameScreen` picks the renderer through `world3d/missions.ts`; each mission's 3D data is `disasters/<id>/world3d.ts`; the 2D scene is the fallback. The crash site and facility are 2D only. Assets are CC0: `docs/ASSETS.md`. Backup of the original: branch `backup/2d-before-3d`. Plan, compatibility table and risks: `docs/MIGRATION_PLAN_3D.md`. Keep React below 19.4 (fiber's peer range).
 
+## Cinematic upgrade (current work)
+The user asked for a nine-phase upgrade (cinematic intro, player-driven choices, reports, lifelines, new ORION ending). State, audit and test results: `docs/UPGRADE_PROGRESS.md`. Phases 1 to 6 are released on `main`; new work goes on the branch `cinematic-upgrade`. **The user reviews before any commit or push**, because `main` deploys straight to the live demo. New code: `src/cinematic/` (opening film; `script.ts` is its timeline), `game/world3d/Crash.tsx`, `disasters/crashsite/world3d.ts`.
+
 ## What it is
 A single-player 2D top-down survival game that runs in the browser. Story: the sole survivor of the spacecraft AURORA-7 crosses a flood, an earthquake and a landslide, guided by the AI ORION, reaches Facility OMEGA, learns that ORION engineered the disasters ("Directive Zero"), and chooses TRUST or DESTROY. The game teaches real disaster preparedness and teaches the player to verify AI advice.
 

@@ -9,6 +9,8 @@ Every file in `frontend/public/assets3d` (9 MB) comes from a CC0 1.0 (public dom
 | `props/*.glb` (`covered_car`, `concrete_road_barrier`, `rock_moss_set_01`, `street_lamp_01`, `wooden_crate_02`, `barrel_01`, `metal_office_desk`, `steel_frame_shelves_03`, `rock_face_01`) | [Poly Haven](https://polyhaven.com/models), same names | CC0 |
 | `textures/*` (`asphalt_02`, `concrete_wall_008`, `brick_wall_10`, `brown_mud_leaves_01`, `rock_face_03`, `weathered_planks`, `concrete_floor_worn_001`, `plaster_grey_04`) | [Poly Haven](https://polyhaven.com/textures), same names | CC0 |
 | `sky.hdr` (`kloofendal_overcast_puresky`) | [Poly Haven](https://polyhaven.com/hdris) | CC0 |
+| `public/cinematic/earth_day.webp`, `earth_lights.webp` | NASA Visible Earth: [Blue Marble land surface](https://visibleearth.nasa.gov/view.php?id=57752) and [city lights](https://visibleearth.nasa.gov/view.php?id=55167), from Wikimedia Commons | Public domain |
+| `public/cinematic/*.webp` (the rest) | Frames of the opening film, made in this project | Own work |
 
 **How the Quaternius files were obtained.** The author's own download goes through itch.io, so the files were taken from two public GitHub copies, pinned to a commit:
 - `TM-fez/postapoc3-play` at `b89321ed` (bodies; only the Quaternius files were used). Its licence notes name the pack and CC0.

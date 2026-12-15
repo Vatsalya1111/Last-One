@@ -106,6 +106,8 @@ export function Toasts() {
   // In a mission the top right belongs to the minimap, so the feed moves under the objective.
   const inGame = useUI((s) => s.screen === 'game');
   const inventoryOpen = useRuntime((s) => s.modal?.type === 'inventory');
+  // The survival report lists what was found; only achievements still show on top of it.
+  const report = useRuntime((s) => s.modal?.type === 'complete');
   const tones = {
     info: 'border-cyan/40 text-cyan-100',
     good: 'border-ok/50 text-emerald-100',
@@ -114,9 +116,9 @@ export function Toasts() {
     ach: 'border-fuchsia-400/60 text-fuchsia-100',
   };
   return (
-    <div className={`pointer-events-none fixed z-[60] flex flex-col gap-1.5 ${inventoryOpen ? 'right-4 bottom-4 w-60' : inGame ? 'top-48 left-3 w-60 md:left-5' : 'top-4 right-4 w-72'}`} aria-live="polite">
+    <div className={`pointer-events-none fixed z-[60] flex flex-col gap-1.5 ${inventoryOpen ? 'right-4 bottom-4 w-60' : report ? 'bottom-24 left-5 w-60' : inGame ? 'top-48 left-3 w-60 md:left-5' : 'top-4 right-4 w-72'}`} aria-live="polite">
       <AnimatePresence>
-        {(inGame ? toasts.slice(-3) : toasts).map((t) => (
+        {(report ? toasts.filter((x) => x.tone === 'ach') : inGame ? toasts.slice(-3) : toasts).map((t) => (
           <motion.div
             key={t.id}
             initial={{ x: inGame ? -24 : 24, opacity: 0 }}

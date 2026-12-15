@@ -4,6 +4,7 @@ import { useRuntime } from '../engine/runtimeStore';
 import type { ScenarioConfig } from '../engine/types';
 import { PX_PER_M } from '../engine/units';
 import { getScenario } from '../disasters/registry';
+import crash from '../disasters/crashsite/world3d';
 import quake, { CEILING } from '../disasters/earthquake/world3d';
 import slide, { WEIR, mudFront, mudTop, riverLevel, terrain, weirTop } from '../disasters/landslide/world3d';
 import type { Box } from '../world3d/level';
@@ -40,6 +41,7 @@ const inside = (b: Box, x: number, y: number, z: number) =>
 beforeEach(() => useWorld.setState({ under: null }));
 
 describe.each([
+  ['crashsite', crash],
   ['earthquake', quake],
   ['landslide', slide],
 ] as const)('3D %s map', (id, spec) => {
@@ -65,7 +67,7 @@ describe.each([
     const e = start(cfg, spec);
     expect(spec.barriers.map((b) => b.id)).toEqual(cfg.walls.filter((w) => w.id).map((w) => w.id));
     expect(spec.barriers.every((b) => e.check(b.while))).toBe(true);
-    useGame.getState().applyEffects({ flags: ['exit_clear', 'route_found'] });
+    useGame.getState().applyEffects({ flags: ['exit_clear', 'route_found', 'system_active'] });
     expect(spec.barriers.some((b) => e.check(b.while))).toBe(false);
   });
 

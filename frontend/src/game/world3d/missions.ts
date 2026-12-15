@@ -1,5 +1,6 @@
 import type { WorldRules } from '../engine/DisasterEngine';
 import { PX_PER_M } from '../engine/units';
+import crashsite from '../disasters/crashsite/world3d';
 import earthquake from '../disasters/earthquake/world3d';
 import flood from '../disasters/flood/world3d';
 import landslide from '../disasters/landslide/world3d';
@@ -8,7 +9,7 @@ import { player, useWorld } from './state';
 import type { Vec3, World3DSpec } from './spec';
 
 /** Missions that exist in 3D. The others use the 2D scene. */
-const WORLDS: Partial<Record<string, World3DSpec>> = { flood, earthquake, landslide };
+const WORLDS: Partial<Record<string, World3DSpec>> = { crashsite, flood, earthquake, landslide };
 
 export const worldFor = (id: string | undefined, wanted: boolean) => (id && wanted && can3D() ? (WORLDS[id] ?? null) : null);
 

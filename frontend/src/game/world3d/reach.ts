@@ -3,7 +3,7 @@ import type { MapObject, Sprite } from '../engine/types';
 import { placeOf, type World3DSpec } from './spec';
 
 /** How close the player has to stand, in metres. Big things are measured from their middle. */
-const REACH: Partial<Record<Sprite, number>> = { car: 3.7, gate: 2.8, bridge: 2.6, desk: 2.5, debris: 2.4, door: 2.4, ladder: 2.2, cave: 2.4, shelf: 2.4 };
+const REACH: Partial<Record<Sprite, number>> = { car: 3.7, gate: 2.8, bridge: 2.6, desk: 2.5, debris: 2.4, door: 2.4, ladder: 2.2, cave: 2.4, shelf: 2.4, person: 2.6, breach: 2.2 };
 
 /** The object E would use: the closest active one in reach and on the same level as the player. */
 export function nearestObject(engine: DisasterEngine, spec: Pick<World3DSpec, 'surface' | 'views'>, pos: { x: number; y: number; z: number }): MapObject | null {

@@ -71,6 +71,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, engine: DisasterEngine, v
 
   for (const o of cfg.objects) {
     if (!engine.objectActive(o) || o.kind === 'sign' || o.kind === 'cover') continue;
+    if (o.hidden && Math.hypot(o.x - player.x, o.y - player.y) > REVEAL_RANGE / 2) continue;
     const x = X(o.x);
     const y = Y(o.y);
     if (o.kind === 'goal' || o.kind === 'decision') {

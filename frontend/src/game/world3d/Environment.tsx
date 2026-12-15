@@ -7,6 +7,7 @@ import {
   Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { plating } from '../../cinematic/plating';
 import { asset } from './assets';
 import type { Box, Prop, Surface } from './level';
 import type { Mood, World3DSpec } from './spec';
@@ -63,11 +64,25 @@ function useSurfaces(quality: Quality, boxes: Box[]) {
     out.trim = new MeshStandardMaterial({ color: '#4b4c49', roughness: 0.85 });
     out.boards = new MeshStandardMaterial({ color: '#5d4a35', roughness: 0.95 });
     out.dado = new MeshStandardMaterial({ color: '#53665f', roughness: 0.6 });
+    // The same plating as the ship in the opening film; drawn only where there is a wreck.
+    const ship = boxes.some((b) => b.m === 'hull');
+    const plates = ship ? [plating('colour'), plating('bump')] : [];
+    plates.forEach((t) => t.repeat.set(0.28, 0.28));
+    out.hull = new MeshStandardMaterial({ color: '#989d9e', roughness: 0.55, metalness: 0.4, map: plates[0] ?? null, bumpMap: plates[1] ?? null, bumpScale: 1.4 });
+    out.scorch = new MeshStandardMaterial({ color: '#211f1d', roughness: 0.9, metalness: 0.2 });
+    out.lining = new MeshStandardMaterial({ color: '#6d6f68', roughness: 0.92 });
     out.paint = new MeshStandardMaterial({ color: '#a5a294', roughness: 0.7 });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wrapped]);
-  useEffect(() => () => Object.values(surfaces).forEach((m) => m.dispose()), [surfaces]);
+  useEffect(
+    () => () => {
+      surfaces.hull.map?.dispose();
+      surfaces.hull.bumpMap?.dispose();
+      Object.values(surfaces).forEach((m) => m.dispose());
+    },
+    [surfaces],
+  );
   return surfaces;
 }
 

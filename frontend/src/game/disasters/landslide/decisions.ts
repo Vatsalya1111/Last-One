@@ -30,6 +30,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'side',
         label: { en: 'Move away from the slide path, to the side', hi: 'भूस्खलन के रास्ते से बगल में हटें' },
+        time: 3,
         outcomes: [
           {
             quality: 'good',
@@ -52,6 +53,8 @@ const decisions: Record<string, Decision> = {
       {
         id: 'route',
         label: { en: 'Search for an alternative route', hi: 'वैकल्पिक रास्ता खोजें' },
+        time: 6,
+        favours: { items: ['navigator'] },
         outcomes: [
           {
             when: { items: ['navigator'] },
@@ -83,14 +86,30 @@ const decisions: Record<string, Decision> = {
       {
         id: 'sprint',
         label: { en: 'Sprint across the gully toward the bridge', hi: 'नाला दौड़कर पुल की ओर पार करें' },
+        time: 5,
+        favours: { minStamina: 75, notInjured: ['leg'] },
         outcomes: [
+          {
+            when: { minStamina: 75, notInjured: ['leg'] },
+            quality: 'risky',
+            text: {
+              en: 'You run as you have never run. The front of the slide takes the trail one stride behind you and a stone the size of a football glances off your hip. You are across. You would not do it twice.',
+              hi: 'आप ऐसे दौड़ते हैं जैसे कभी नहीं दौड़े। भूस्खलन का अगला सिरा एक क़दम पीछे रास्ते को निगल जाता है और फ़ुटबॉल जितना पत्थर कूल्हे से छूकर निकलता है। आप पार हैं। दोबारा ऐसा नहीं करेंगे।',
+            },
+            effects: { health: -12, energy: -16, hazard: 5, xp: 20 },
+            teleport: { x: 1060, y: 650 },
+            insight: {
+              en: 'It worked because you were rested, and because you were lucky with the timing. Debris flows can outrun anyone. The way out is to the side.',
+              hi: 'यह इसलिए हो पाया कि आप थके नहीं थे और समय ने साथ दिया। मलबे का बहाव किसी से भी तेज़ हो सकता है। बचने का रास्ता बगल में है।',
+            },
+          },
           {
             quality: 'bad',
             text: {
               en: 'Halfway across, mud grabs your legs to the knee and a tumbling boulder clips your side. You drag yourself out on the far side, shaking.',
               hi: 'आधे रास्ते में कीचड़ आपके घुटनों तक पकड़ लेता है और लुढ़कता पत्थर आपकी बगल से टकराता है। काँपते हुए आप दूसरी ओर निकलते हैं।',
             },
-            effects: { health: -22, energy: -15, hazard: 5 },
+            effects: { health: -20, injuries: ['leg'], energy: -15, hazard: 5 },
             teleport: { x: 1060, y: 650 },
             insight: {
               en: 'Never try to outrun or cross a landslide path — debris flows can move faster than you can run. Get out of the path to the side.',
@@ -102,6 +121,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'shelter',
         label: { en: 'Take shelter under the rock overhang, away from the slope', hi: 'ढलान से दूर चट्टानी छज्जे के नीचे शरण लें' },
+        time: 5,
         outcomes: [
           {
             quality: 'good',
@@ -124,6 +144,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'watch',
         label: { en: 'Stay on the trail and watch', hi: 'रास्ते पर रुककर देखें' },
+        time: 4,
         outcomes: [
           {
             quality: 'bad',
@@ -131,7 +152,7 @@ const decisions: Record<string, Decision> = {
               en: 'You hesitate too long. A spray of rocks and mud knocks you off your feet before you stumble back out of the way.',
               hi: 'आप बहुत देर हिचकिचाते हैं। पत्थरों और कीचड़ की बौछार आपको गिरा देती है, फिर आप लड़खड़ाते हुए हटते हैं।',
             },
-            effects: { health: -16 },
+            effects: { health: -12, injuries: ['cut'] },
             teleport: { x: 300, y: 650 },
             insight: {
               en: 'Landslides give little warning. At the first rumble or cracking sound, act immediately.',
@@ -162,6 +183,8 @@ const decisions: Record<string, Decision> = {
       {
         id: 'cross',
         label: { en: 'Cross the damaged bridge', hi: 'क्षतिग्रस्त पुल पार करें' },
+        time: 14,
+        favours: { items: ['rope'] },
         outcomes: [
           {
             when: { items: ['rope'] },
@@ -183,7 +206,7 @@ const decisions: Record<string, Decision> = {
               en: 'Halfway across, the deck rips loose. You are thrown into the shallows, battered by debris, and drag yourself onto the far bank.',
               hi: 'आधे रास्ते में पुल का हिस्सा टूट जाता है। आप उथले पानी में गिरते हैं, मलबे से चोट खाते हैं, और घिसटते हुए दूसरे किनारे पहुँचते हैं।',
             },
-            effects: { health: -35, energy: -15, flags: ['bridge_done'] },
+            effects: { health: -28, energy: -15, injuries: ['lungs'], flags: ['bridge_done'] },
             teleport: { x: 1320, y: 700 },
             insight: {
               en: 'Never cross damaged bridges or flooded rivers. A slower, safer route is always better.',
@@ -195,6 +218,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'back',
         label: { en: 'Turn back and find another crossing', hi: 'लौटकर दूसरा रास्ता खोजें' },
+        time: 0,
         outcomes: [
           {
             quality: 'good',
@@ -224,6 +248,7 @@ const decisions: Record<string, Decision> = {
         id: 'rope',
         label: { en: 'Rig your rope and climb over the rubble', hi: 'रस्सी लगाकर मलबे के ऊपर से चढ़ें' },
         requires: { items: ['rope'] },
+        time: 9,
         outcomes: [
           {
             quality: 'good',
@@ -237,16 +262,65 @@ const decisions: Record<string, Decision> = {
         ],
       },
       {
-        id: 'clear',
-        label: { en: 'Clear the rubble by hand', hi: 'हाथ से मलबा हटाएँ' },
+        id: 'leap',
+        label: { en: 'Jump from block to block', hi: 'एक पत्थर से दूसरे पर कूदें' },
+        detail: { en: 'Wet stone above fast water.', hi: 'तेज़ पानी के ऊपर गीले पत्थर।' },
+        time: 4,
+        favours: { minStamina: 60, notInjured: ['leg'] },
         outcomes: [
           {
+            when: { minStamina: 60, notInjured: ['leg'] },
+            quality: 'good',
+            text: {
+              en: 'You pick your line, breathe out, and go. Five blocks, five clean landings, and the weir is in front of you.',
+              hi: 'आप रास्ता तय करते हैं, साँस छोड़ते हैं और निकल पड़ते हैं। पाँच पत्थर, पाँच सधी छलाँगें, और बाँध सामने है।',
+            },
+            effects: { energy: -9, xp: 50, flags: ['route_found'] },
+            insight: {
+              en: 'Plan every foothold before the first jump, and only move on wet rock when you are rested.',
+              hi: 'पहली छलाँग से पहले हर क़दम तय करें, और गीली चट्टान पर तभी चलें जब आप थके न हों।',
+            },
+          },
+          {
+            quality: 'bad',
+            text: {
+              en: 'The third block rolls. You go down between the stones with your leg under you and claw your way back to the bank. The rubble still blocks the weir.',
+              hi: 'तीसरा पत्थर लुढ़क जाता है। आप पत्थरों के बीच गिरते हैं, पैर नीचे दब जाता है, और घिसटकर किनारे लौटते हैं। मलबा अब भी रास्ता रोके है।',
+            },
+            effects: { health: -16, energy: -8, injuries: ['leg'] },
+            insight: {
+              en: 'Tired legs on wet stone are how crossings go wrong. A slower way that always works beats a fast one that might.',
+              hi: 'गीले पत्थर पर थके पैर, यहीं से ग़लती शुरू होती है। हमेशा काम आने वाला धीमा रास्ता उस तेज़ रास्ते से बेहतर है जो शायद काम करे।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'clear',
+        label: { en: 'Clear the rubble by hand', hi: 'हाथ से मलबा हटाएँ' },
+        time: 28,
+        favours: { notInjured: ['cut'], minEnergy: 30 },
+        outcomes: [
+          {
+            when: { notInjured: ['cut'], minEnergy: 30 },
             quality: 'good',
             text: { en: 'Exhausting work, but the rubble shifts. The weir is open.', hi: 'थकाने वाला काम, पर मलबा हट जाता है। बाँध का रास्ता खुला है।' },
             effects: { energy: -20, xp: 50, flags: ['route_found'] },
             insight: {
               en: 'A longer route away from the hazard is the safe choice, even when it costs effort.',
               hi: 'ख़तरे से दूर लंबा रास्ता सुरक्षित विकल्प है, भले ही मेहनत लगे।',
+            },
+          },
+          {
+            quality: 'risky',
+            text: {
+              en: 'Every stone comes away slippery with your own blood or sweat. It takes twice as long as it should, and you have nothing left when the last one rolls.',
+              hi: 'हर पत्थर आपके ख़ून या पसीने से फिसलता है। दोगुना समय लगता है, और आख़िरी पत्थर हटते-हटते आपमें कुछ नहीं बचता।',
+            },
+            effects: { energy: -28, health: -8, time: 16, xp: 35, flags: ['route_found'] },
+            insight: {
+              en: 'Heavy work with an open wound or an empty stomach costs far more. Eat, drink and bandage first if the danger allows it.',
+              hi: 'खुले घाव या ख़ाली पेट भारी काम बहुत महँगा पड़ता है। ख़तरा इजाज़त दे तो पहले खाएँ, पिएँ और पट्टी करें।',
             },
           },
         ],

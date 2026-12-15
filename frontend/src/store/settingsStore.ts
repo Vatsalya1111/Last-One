@@ -16,6 +16,10 @@ export interface SettingsState {
   subtitles: boolean;
   /** Play missions in 3D where a 3D version exists. */
   world3d: boolean;
+  /** Mouse look speed, 1 is normal. */
+  mouseSpeed: number;
+  /** Pushing the mouse forward looks down. */
+  invertY: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -30,6 +34,8 @@ export const defaultSettings = {
   textSize: 'md' as TextSize,
   subtitles: true,
   world3d: true,
+  mouseSpeed: 1,
+  invertY: false,
 };
 
 export const useSettings = create<SettingsState>()(

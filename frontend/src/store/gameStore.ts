@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import { INJURIES, type Injury } from '../game/engine/consequences';
 import type { Effects } from '../game/engine/types';
+import type { Grade } from '../game/report';
 import { ITEMS, QUICK_SLOTS, syncQuickSlots, type ItemId, type QuickSlots } from '../features/inventory/items';
 import { QUESTS } from '../features/quests/quests';
 import { ACHIEVEMENTS } from '../features/achievements/achievements';
@@ -37,6 +39,10 @@ export interface ProgressState {
   health: number;
   energy: number;
   hydration: number;
+  /** 100 is well fed. */
+  food: number;
+  /** Untreated injuries. They stay between missions. */
+  injuries: Injury[];
   xp: number;
   credits: number;
   score: number;
@@ -46,7 +52,7 @@ export interface ProgressState {
   flags: string[];
   discoveries: string[];
   decisions: DecisionRecord[];
-  completed: Record<string, { score: number; at: number }>;
+  completed: Record<string, { score: number; at: number; rating?: number; grade?: Grade }>;
   questsDone: string[];
   achievements: string[];
   /** Hidden ORION relationship values (0..100). */
@@ -75,6 +81,8 @@ export function freshProgress(): ProgressState {
     health: 100,
     energy: 100,
     hydration: 100,
+    food: 100,
+    injuries: [],
     xp: 0,
     credits: 50,
     score: 0,
@@ -118,7 +126,7 @@ interface GameState {
   setQuickSlot: (slot: number, id: ItemId | null) => void;
   buyItem: (id: ItemId) => boolean;
   recordDecision: (d: DecisionRecord) => void;
-  completeScenario: (id: string, score: number) => void;
+  completeScenario: (id: string, score: number, report?: { rating: number; grade: Grade }) => void;
   setEnding: (e: 'trust' | 'destroy') => void;
   bump: (counter: string, n?: number) => void;
   addChat: (m: ChatMessage) => void;
@@ -181,6 +189,13 @@ export const useGame = create<GameState>((set, get) => {
       const health = clamp(p.health + (e.health ?? 0));
       const energy = clamp(p.energy + (e.energy ?? 0));
       const hydration = clamp(p.hydration + (e.hydration ?? 0));
+      const food = clamp(p.food + (e.food ?? 0));
+      const injuries = e.heal ? [] : [...p.injuries];
+      for (const id of e.injuries ?? []) {
+        if (injuries.some((i) => i.id === id)) continue;
+        injuries.push({ id, from: p.chapter });
+        msgs.push({ text: `${pNow(INJURIES[id].name)}. ${pNow(INJURIES[id].effect)}`, tone: 'bad' });
+      }
       const oldLevel = levelFor(p.xp);
       const xp = p.xp + Math.max(0, e.xp ?? 0);
       const credits = Math.max(0, p.credits + (e.credits ?? 0));
@@ -201,6 +216,8 @@ export const useGame = create<GameState>((set, get) => {
           health,
           energy,
           hydration,
+          food,
+          injuries,
           xp,
           credits,
           score: p.score + (e.score ?? 0),
@@ -222,8 +239,8 @@ export const useGame = create<GameState>((set, get) => {
       const def = ITEMS[id];
       if (!def.use || !p.inventory[id]) return false;
       // Refuse only when nothing the item restores is needed.
-      const stats = (['health', 'energy', 'hydration'] as const).filter((k) => def.use![k]);
-      if (stats.every((k) => p[k] >= 100)) {
+      const stats = (['health', 'energy', 'hydration', 'food'] as const).filter((k) => def.use![k]);
+      if (stats.every((k) => p[k] >= 100) && !(def.use.heal && p.injuries.length)) {
         toast(tNow('inv.full', { stat: stats.map((k) => tNow(`dash.${k}`)).join(' / ') }), 'info');
         return false;
       }
@@ -265,9 +282,9 @@ export const useGame = create<GameState>((set, get) => {
         counters: { ...p.counters, good_decisions: p.counters.good_decisions + (d.quality === 'good' ? 1 : 0) },
       })),
 
-    completeScenario: (id, score) => {
+    completeScenario: (id, score, report) => {
       patch((p) => ({
-        completed: { ...p.completed, [id]: { score: Math.max(score, p.completed[id]?.score ?? 0), at: Date.now() } },
+        completed: { ...p.completed, [id]: { score: Math.max(score, p.completed[id]?.score ?? 0), at: Date.now(), ...(report && report.rating >= (p.completed[id]?.rating ?? 0) ? report : { rating: p.completed[id]?.rating, grade: p.completed[id]?.grade }) } },
         score: p.score + score,
       }));
       get().evaluate();

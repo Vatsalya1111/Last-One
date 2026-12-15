@@ -2,7 +2,7 @@
  * The test street, as data. Units are metres; the road runs along Z and the player starts at the
  * south end looking north (-Z). Boxes are drawn merged per material and get one collider each.
  */
-export type Surface = 'asphalt' | 'brick' | 'concrete' | 'mud' | 'glass' | 'trim' | 'paint' | 'boards' | 'rock' | 'planks' | 'floor' | 'plaster' | 'dado';
+export type Surface = 'asphalt' | 'brick' | 'concrete' | 'mud' | 'glass' | 'trim' | 'paint' | 'boards' | 'rock' | 'planks' | 'floor' | 'plaster' | 'dado' | 'hull' | 'scorch' | 'lining';
 
 export interface Box {
   m: Surface;

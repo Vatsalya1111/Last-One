@@ -1,7 +1,8 @@
 /** In-game HUD. Reads runtime and player state; the world stays visible in the middle. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Droplet, Heart, Lock, Pause, Volume2, VolumeX, Wind, Zap } from 'lucide-react';
+import { AlertTriangle, Droplet, Heart, Lock, Pause, Volume2, VolumeX, Wind, Zap, Utensils } from 'lucide-react';
+import { INJURIES } from '../../game/engine/consequences';
 import type { DisasterEngine } from '../../game/engine/DisasterEngine';
 import { useRuntime } from '../../game/engine/runtimeStore';
 import { CARRY_CAPACITY, carryWeight } from '../../features/inventory/items';
@@ -121,14 +122,14 @@ function OrionWidget({ onChat }: { onChat: () => void }) {
 }
 
 // --------------------------------------------------------------- bottom left
-function Meter({ icon, label, value, color, low }: { icon: ReactNode; label: string; value: number; color: string; low: boolean }) {
+function Meter({ icon, label, value, color, low, small }: { icon: ReactNode; label: string; value: number; color: string; low: boolean; small?: boolean }) {
   return (
     <div className="flex items-center gap-1.5" role="meter" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} title={label}>
       <span className={low ? 'animate-pulse text-blood' : 'text-bone/80'}>{icon}</span>
       <span className="h-1.5 flex-1 bg-black/60">
         <span className="block h-full transition-[width] duration-200" style={{ width: `${value}%`, background: low ? 'var(--color-blood)' : color }} />
       </span>
-      <span className="w-6 text-right font-display text-sm text-bone/80 tabular-nums">{Math.round(value)}</span>
+      {!small && <span className="w-6 text-right font-display text-sm text-bone/80 tabular-nums">{Math.round(value)}</span>}
     </div>
   );
 }
@@ -136,17 +137,24 @@ function Meter({ icon, label, value, color, low }: { icon: ReactNode; label: str
 function Vitals() {
   const { t } = useT();
   const character = useGame((s) => s.character);
-  const { health, energy, hydration, inventory } = useGame((s) => s.progress);
+  const { p } = useT();
+  const { health, energy, hydration, food, injuries, inventory } = useGame((s) => s.progress);
   const stamina = useRuntime((s) => s.stamina);
   const exhausted = useRuntime((s) => s.exhausted);
   const tags: DictKey[] = [];
   if (carryWeight(inventory) > CARRY_CAPACITY) tags.push('hud.tag.overweight');
   if (exhausted) tags.push('hud.tag.exhausted');
   if (hydration < 20) tags.push('hud.tag.thirsty');
+  if (food < 20) tags.push('hud.tag.hungry');
   if (energy < 15) tags.push('hud.tag.weak');
   return (
     <section>
       <div className="mb-1 flex max-w-56 flex-wrap gap-1 lg:max-w-64">
+        {injuries.map((i) => (
+          <span key={i.id} className="border-l-2 border-blood bg-black/75 px-1.5 text-sm text-bone" title={p(i.worse ? INJURIES[i.id].worse : INJURIES[i.id].effect)}>
+            {p(INJURIES[i.id].name)}
+          </span>
+        ))}
         {tags.map((k) => (
           <span key={k} className="bg-blood/80 px-1.5 font-display text-sm font-semibold text-white">
             {t(k)}
@@ -167,9 +175,10 @@ function Vitals() {
             <span className="w-6 text-right font-display text-sm font-semibold text-bone tabular-nums">{Math.round(health)}</span>
           </div>
           <Meter icon={<Wind size={13} />} label={t('hud.stamina')} value={stamina} color="var(--color-accent)" low={exhausted} />
-          <div className="grid gap-x-2 gap-y-1 sm:grid-cols-2">
-            <Meter icon={<Droplet size={13} />} label={t('dash.hydration')} value={hydration} color="#6ba9c9" low={hydration < 20} />
-            <Meter icon={<Zap size={13} />} label={t('dash.energy')} value={energy} color="#b7b08a" low={energy < 15} />
+          <div className="grid gap-x-2 gap-y-1 sm:grid-cols-3">
+            <Meter icon={<Droplet size={13} />} label={t('dash.hydration')} value={hydration} color="#6ba9c9" small low={hydration < 20} />
+            <Meter icon={<Utensils size={13} />} label={t('dash.food')} value={food} color="#c9a26b" small low={food < 20} />
+            <Meter icon={<Zap size={13} />} label={t('dash.energy')} value={energy} color="#b7b08a" small low={energy < 15} />
           </div>
         </div>
       </div>
@@ -244,10 +253,12 @@ export default function Hud({ engine, onChat, onPause, onInventory, onMap }: Pro
   const inHazard = useRuntime((s) => s.inHazard);
   const health = useGame((s) => s.progress.health);
   const subtitlesOn = useSettings((s) => s.subtitles);
+  // Decisions and the report need the whole screen.
+  const quiet = useRuntime((s) => s.modal?.type === 'decision' || s.modal?.type === 'outcome' || s.modal?.type === 'complete');
 
   return (
     // Clicking the HUD must not move keyboard focus, or Space would press the last button again.
-    <div className="pointer-events-none absolute inset-0 z-20 select-none" onMouseDown={(e) => e.preventDefault()}>
+    <div className={`pointer-events-none absolute inset-0 z-20 transition-opacity duration-300 select-none ${quiet ? 'opacity-0' : ''}`} onMouseDown={(e) => e.preventDefault()}>
       {(inHazard || health < 30) && <div className="absolute inset-0 shadow-[inset_0_0_140px_rgba(190,40,30,0.5)]" />}
 
       <div className="absolute top-3 left-3 md:top-5 md:left-5">

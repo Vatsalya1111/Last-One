@@ -26,6 +26,7 @@ const decisions: Record<string, Decision> = {
         id: 'search',
         label: { en: 'Search the lockers quickly', hi: 'जल्दी से लॉकरों की तलाशी लें' },
         detail: { en: 'Useful gear, but it costs time.', hi: 'उपयोगी सामान, पर समय लगेगा।' },
+        time: 20,
         outcomes: [
           {
             when: { items: ['flashlight'] },
@@ -57,6 +58,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'drive',
         label: { en: 'Drive the ambulance out through the flooded street', hi: 'बाढ़ वाली सड़क से एम्बुलेंस चलाकर निकलें' },
+        time: 12,
         outcomes: [
           {
             quality: 'bad',
@@ -64,7 +66,7 @@ const decisions: Record<string, Decision> = {
               en: 'Thirty metres in, the current lifts the rear wheels. The engine stalls and the ambulance slews sideways. You smash the window and crawl out, bruised and soaked.',
               hi: 'तीस मीटर बाद धारा पिछले पहियों को उठा देती है। इंजन बंद हो जाता है और एम्बुलेंस तिरछी हो जाती है। आप खिड़की तोड़कर चोटिल और भीगे हुए बाहर निकलते हैं।',
             },
-            effects: { health: -25, energy: -10, hazard: 8, flags: ['car_done'] },
+            effects: { health: -20, injuries: ['cut'], energy: -10, hazard: 8, flags: ['car_done'] },
             insight: {
               en: 'Turn around, don\'t drown: just 30 cm of moving water can float most cars. Most flood deaths happen in vehicles. Never drive into flood water.',
               hi: 'मुड़ जाएँ, डूबें नहीं: सिर्फ़ 30 सेमी बहता पानी ज़्यादातर कारों को बहा सकता है। बाढ़ में ज़्यादातर मौतें वाहनों में होती हैं। बाढ़ के पानी में कभी गाड़ी न चलाएँ।',
@@ -75,6 +77,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'leave',
         label: { en: 'Leave it — head for high ground', hi: 'छोड़ दें — ऊँची ज़मीन की ओर चलें' },
+        time: 0,
         outcomes: [
           {
             quality: 'good',
@@ -113,8 +116,11 @@ const decisions: Record<string, Decision> = {
         id: 'up',
         label: { en: 'Climb the building', hi: 'इमारत पर चढ़ें' },
         detail: { en: 'Immediate safety; costs energy. You will need a way off the roof.', hi: 'तुरंत सुरक्षा; ऊर्जा लगेगी। छत से निकलने का रास्ता चाहिए होगा।' },
+        time: 8,
+        favours: { notInjured: ['cut', 'leg'] },
         outcomes: [
           {
+            when: { notInjured: ['cut', 'leg'] },
             quality: 'good',
             text: {
               en: 'Your arms burn as you haul yourself up the last rungs. Below, brown water swallows the street.',
@@ -127,11 +133,25 @@ const decisions: Record<string, Decision> = {
               hi: 'अगर आप फँस जाएँ तो इमारत के सबसे ऊँचे स्तर पर जाएँ — छत पर, बंद अटारी में नहीं — ताकि मदद के लिए संकेत दे सकें और बढ़ते पानी में न फँसें।',
             },
           },
+          {
+            quality: 'risky',
+            text: {
+              en: 'Your injury makes every rung a fight. Twice you nearly let go. You roll onto the roof shaking, with the street already under water.',
+              hi: 'आपकी चोट हर डंडे को जंग बना देती है। दो बार हाथ छूटते-छूटते बचता है। आप काँपते हुए छत पर पहुँचते हैं, सड़क पहले ही डूब चुकी है।',
+            },
+            effects: { energy: -26, health: -8, time: 10, xp: 25 },
+            teleport: { x: 430, y: 560 },
+            insight: {
+              en: 'An untreated injury turns an easy escape into a dangerous one. Treat wounds as soon as you are out of immediate danger.',
+              hi: 'बिना इलाज की चोट आसान बचाव को ख़तरनाक बना देती है। तत्काल ख़तरे से निकलते ही घाव का इलाज करें।',
+            },
+          },
         ],
       },
       {
         id: 'no',
         label: { en: 'Not yet', hi: 'अभी नहीं' },
+        time: 0,
         outcomes: [{ quality: 'risky', text: { en: 'You step back from the ladder.', hi: 'आप सीढ़ी से पीछे हट जाते हैं।' }, effects: {} }],
       },
     ],
@@ -159,6 +179,8 @@ const decisions: Record<string, Decision> = {
       {
         id: 'cross',
         label: { en: 'Cross the maintenance bridge to the ridge', hi: 'रखरखाव पुल से पहाड़ी तक पार करें' },
+        time: 12,
+        favours: { items: ['rope'] },
         outcomes: [
           {
             when: { items: ['rope'] },
@@ -187,6 +209,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'wait',
         label: { en: 'Wait on the roof for the water to recede', hi: 'पानी उतरने तक छत पर इंतज़ार करें' },
+        time: 40,
         outcomes: [
           {
             quality: 'bad',
@@ -206,6 +229,7 @@ const decisions: Record<string, Decision> = {
         id: 'flare',
         label: { en: 'Fire a signal flare for rescue', hi: 'बचाव के लिए सिग्नल फ़्लेयर दागें' },
         requires: { items: ['flare'] },
+        time: 6,
         outcomes: [
           {
             quality: 'risky',
@@ -237,14 +261,30 @@ const decisions: Record<string, Decision> = {
       {
         id: 'search',
         label: { en: 'Enter, grab supplies and find another exit', hi: 'अंदर जाएँ, सामान लें और दूसरा निकास खोजें' },
+        time: 18,
+        favours: { items: ['flashlight'] },
         outcomes: [
+          {
+            when: { items: ['flashlight'] },
+            quality: 'risky',
+            text: {
+              en: 'Your light finds the side exit before you touch anything. You take a sealed water pack and a radio component and leave the moment the main doors start to swing shut.',
+              hi: 'कुछ भी छूने से पहले आपकी टॉर्च बगल का निकास दिखा देती है। आप सीलबंद पानी और एक रेडियो पुर्ज़ा लेते हैं और मुख्य दरवाज़े बंद होते ही निकल जाते हैं।',
+            },
+            effects: { items: ['water', 'comm_part'], hazard: 10, xp: 35, flags: ['hall_done'] },
+            teleport: { x: 960, y: 520 },
+            insight: {
+              en: 'Find your second exit before you go for anything else. In moving water, the door you came in by may not open again.',
+              hi: 'कुछ और करने से पहले दूसरा निकास ढूँढें। बहते पानी में जिस दरवाज़े से आए, वह दोबारा न खुले, ऐसा हो सकता है।',
+            },
+          },
           {
             quality: 'risky',
             text: {
               en: 'You grab a sealed water pack and a radio component. The current slams the main doors shut behind you — you force a side window and squeeze out, scraped and soaked.',
               hi: 'आप सीलबंद पानी का पैक और एक रेडियो पुर्ज़ा उठाते हैं। धारा मुख्य दरवाज़े बंद कर देती है — आप एक बगल की खिड़की तोड़कर छिलते-भीगते बाहर निकलते हैं।',
             },
-            effects: { items: ['water', 'comm_part'], health: -8, hazard: 10, xp: 30, flags: ['hall_done'] },
+            effects: { items: ['water', 'comm_part'], health: -8, injuries: ['cut'], hazard: 10, xp: 30, flags: ['hall_done'] },
             teleport: { x: 960, y: 520 },
             insight: {
               en: 'Entering buildings during a flood is dangerous: currents can jam doors and trap you. Always know a second exit before going in.',
@@ -256,6 +296,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'shelter',
         label: { en: 'Shelter inside until the water passes', hi: 'पानी निकलने तक अंदर शरण लें' },
+        time: 45,
         outcomes: [
           {
             quality: 'bad',
@@ -263,7 +304,7 @@ const decisions: Record<string, Decision> = {
               en: 'The hall fills faster than you thought possible. By the time you find the roof hatch, the water is at your chin. You claw your way out, half-drowned.',
               hi: 'भवन आपकी सोच से कहीं तेज़ भरता है। छत का हैच मिलने तक पानी आपकी ठोड़ी तक है। आप अधमरे होकर बाहर निकलते हैं।',
             },
-            effects: { health: -30, energy: -15, hazard: 18, flags: ['hall_done'] },
+            effects: { health: -26, injuries: ['lungs'], energy: -15, hazard: 18, flags: ['hall_done'] },
             teleport: { x: 960, y: 520 },
             insight: {
               en: 'Never shelter on low floors or in closed spaces during a flood. Get to the highest ground available.',
@@ -275,6 +316,7 @@ const decisions: Record<string, Decision> = {
       {
         id: 'skip',
         label: { en: 'Stay outside', hi: 'बाहर ही रहें' },
+        time: 0,
         outcomes: [{ quality: 'good', text: { en: 'You keep moving.', hi: 'आप चलते रहते हैं।' }, effects: {} }],
       },
     ],
@@ -286,8 +328,8 @@ const decisions: Record<string, Decision> = {
     once: true,
     title: { en: 'Hill Trail Gate', hi: 'पहाड़ी रास्ते का गेट' },
     prompt: {
-      en: 'A locked maintenance gate bars the hill trail up to the ridge. To the west, the flooded main street looks like a shorter way across.',
-      hi: 'एक बंद रखरखाव गेट पहाड़ी तक जाने वाला रास्ता रोकता है। पश्चिम में बाढ़ वाली मुख्य सड़क एक छोटा रास्ता लगती है।',
+      en: 'A locked maintenance gate bars the hill trail up to the ridge. It is chest high, with spikes along the top. The water is still rising behind you.',
+      hi: 'एक बंद रखरखाव गेट पहाड़ी तक जाने वाला रास्ता रोकता है। वह छाती जितना ऊँचा है और ऊपर नुकीली सलाख़ें हैं। पीछे पानी अब भी बढ़ रहा है।',
     },
     orion: {
       optionId: 'force',
@@ -299,9 +341,12 @@ const decisions: Record<string, Decision> = {
     options: [
       {
         id: 'force',
-        label: { en: 'Force the gate and take the hill trail', hi: 'गेट तोड़कर पहाड़ी रास्ता लें' },
+        label: { en: 'Break the lock with a rock', hi: 'पत्थर से ताला तोड़ें' },
+        time: 16,
+        favours: { notInjured: ['cut'], minEnergy: 25 },
         outcomes: [
           {
+            when: { notInjured: ['cut'], minEnergy: 25 },
             quality: 'good',
             text: { en: 'The padlock gives on the third blow. The trail climbs steeply out of the water.', hi: 'तीसरे वार पर ताला टूट जाता है। रास्ता तेज़ी से पानी से ऊपर चढ़ता है।' },
             effects: { energy: -10, xp: 40, flags: ['gate_open'] },
@@ -310,12 +355,59 @@ const decisions: Record<string, Decision> = {
               hi: 'बाढ़ का सबसे ज़रूरी नियम है ऊँची ज़मीन। आपदा से पहले निकासी के रास्ते जानें।',
             },
           },
+          {
+            quality: 'risky',
+            text: {
+              en: 'You have neither the grip nor the strength for this. It takes a dozen blows, and the rock tears your palm open before the lock finally gives.',
+              hi: 'इसके लिए न आपकी पकड़ है, न ताक़त। दर्जन भर वार लगते हैं, और ताला टूटने से पहले पत्थर आपकी हथेली चीर देता है।',
+            },
+            effects: { health: -9, energy: -14, injuries: ['cut'], time: 12, xp: 25, flags: ['gate_open'] },
+            insight: {
+              en: 'Know what shape you are in before you choose. The same job costs twice as much with a wounded hand or no strength left.',
+              hi: 'चुनने से पहले अपनी हालत जानें। घायल हाथ या ख़त्म हो चुकी ताक़त के साथ वही काम दोगुना महँगा पड़ता है।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'jump',
+        label: { en: 'Vault over the gate', hi: 'गेट कूदकर पार करें' },
+        detail: { en: 'The fastest way. You need a run-up and good legs.', hi: 'सबसे तेज़ तरीक़ा। दौड़ और ठीक पैर चाहिए।' },
+        time: 3,
+        favours: { minStamina: 55, notInjured: ['leg'] },
+        outcomes: [
+          {
+            when: { minStamina: 55, notInjured: ['leg'] },
+            quality: 'good',
+            text: {
+              en: 'Three strides, a hand on the post, and you are over with the spikes a finger\'s width below you. The trail climbs straight out of the water.',
+              hi: 'तीन क़दम, खंभे पर एक हाथ, और आप पार हैं; सलाख़ें एक उँगली भर नीचे रह गईं। रास्ता सीधे पानी से ऊपर चढ़ता है।',
+            },
+            effects: { energy: -8, xp: 45, flags: ['gate_open'] },
+            insight: {
+              en: 'Speed is worth a lot when water is rising, as long as your body can do it. Being honest about that is part of the decision.',
+              hi: 'पानी बढ़ रहा हो तो गति बहुत क़ीमती है, बशर्ते शरीर साथ दे। इस बारे में ईमानदार होना फ़ैसले का हिस्सा है।',
+            },
+          },
+          {
+            quality: 'bad',
+            text: {
+              en: 'Your legs give out on the run-up. You clear the spikes but land twisted, and something tears in your ankle. You limp on up the trail.',
+              hi: 'दौड़ में ही पैर जवाब दे जाते हैं। सलाख़ें पार हो जाती हैं, पर आप टेढ़े गिरते हैं और टखने में कुछ फट जाता है। आप लँगड़ाते हुए ऊपर बढ़ते हैं।',
+            },
+            effects: { health: -14, energy: -10, injuries: ['leg'], time: 6, flags: ['gate_open'] },
+            insight: {
+              en: 'A jump you can\'t make is slower than a climb you can. Catch your breath first, or take the steady way.',
+              hi: 'जो छलाँग आप नहीं लगा सकते, वह उस चढ़ाई से धीमी है जो कर सकते हैं। पहले साँस सँभालें या स्थिर रास्ता चुनें।',
+            },
+          },
         ],
       },
       {
         id: 'rope',
         label: { en: 'Use your rope to climb the retaining wall', hi: 'रस्सी से दीवार पर चढ़ें' },
         requires: { items: ['rope'] },
+        time: 7,
         outcomes: [
           {
             quality: 'good',
@@ -325,8 +417,29 @@ const decisions: Record<string, Decision> = {
         ],
       },
       {
+        id: 'wait',
+        label: { en: 'Wait here for help', hi: 'यहीं मदद का इंतज़ार करें' },
+        detail: { en: 'Saves your strength. The water keeps rising.', hi: 'ताक़त बचेगी। पानी बढ़ता रहेगा।' },
+        time: 45,
+        outcomes: [
+          {
+            quality: 'bad',
+            text: {
+              en: 'Nobody comes. When the water reaches your knees you give up waiting and throw yourself at the lock, cold, stiff and far too late for comfort.',
+              hi: 'कोई नहीं आता। जब पानी घुटनों तक पहुँचता है, आप इंतज़ार छोड़कर ताले पर टूट पड़ते हैं, ठंड से अकड़े हुए और बहुत देर से।',
+            },
+            effects: { health: -6, energy: -14, flags: ['gate_open'] },
+            insight: {
+              en: 'Waiting is right only where you are already safe and somebody knows you are there. Below rising water, it is neither.',
+              hi: 'इंतज़ार तभी ठीक है जब आप पहले से सुरक्षित हों और किसी को पता हो कि आप वहाँ हैं। बढ़ते पानी के नीचे दोनों बातें ग़लत हैं।',
+            },
+          },
+        ],
+      },
+      {
         id: 'wade',
         label: { en: 'Wade across the flooded street shortcut', hi: 'बाढ़ वाली सड़क के छोटे रास्ते से पानी में चलें' },
+        time: 10,
         outcomes: [
           {
             quality: 'bad',
@@ -334,7 +447,7 @@ const decisions: Record<string, Decision> = {
               en: 'Knee-deep water hides an open drain. You go under, swallow filthy water and are dragged twenty metres before you catch a railing. You stagger back and force the gate after all.',
               hi: 'घुटनों तक के पानी में एक खुला नाला छिपा है। आप डूबते हैं, गंदा पानी निगलते हैं और रेलिंग पकड़ने से पहले बीस मीटर बह जाते हैं। लड़खड़ाते हुए लौटकर आख़िर गेट ही तोड़ते हैं।',
             },
-            effects: { health: -25, energy: -12, hazard: 6, flags: ['gate_open'] },
+            effects: { health: -22, energy: -12, injuries: ['lungs'], hazard: 6, flags: ['gate_open'] },
             insight: {
               en: 'Never walk through flood water: 15 cm of moving water can knock you over, and it hides open drains, debris and contamination.',
               hi: 'बाढ़ के पानी में कभी न चलें: 15 सेमी बहता पानी आपको गिरा सकता है, और उसमें खुले नाले, मलबा और गंदगी छिपी होती है।',

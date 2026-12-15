@@ -7,8 +7,10 @@ import { useRuntime } from '../game/engine/runtimeStore';
 import { getScenario } from '../game/disasters/registry';
 import { spawnPoint, worldFor, worldRules } from '../game/world3d/missions';
 import type { World3DSpec } from '../game/world3d/spec';
-import { releaseKeys, releasePointer, resetWorld, useWorld } from '../game/world3d/state';
+import { pointer, releaseKeys, releasePointer, resetWorld, useWorld } from '../game/world3d/state';
 import { useControls } from '../game/world3d/useControls';
+import { MouseHint } from '../components/hud/MouseHint';
+import { WakeUp } from '../components/WakeUp';
 import { WorldGuard } from '../components/WorldGuard';
 import { useGame } from '../store/gameStore';
 import { useUI } from '../store/uiStore';
@@ -21,7 +23,8 @@ import InventoryScreen from '../components/hud/InventoryScreen';
 import { MapOverlay } from '../components/hud/Navigation';
 import { activateSelectedSlot, selectSlot } from '../components/hud/QuickBar';
 import OrionChat from '../components/OrionChat';
-import { DecisionModal, OutcomeModal, LogModal, SignModal, CompleteModal, FailModal } from '../components/GameModals';
+import { DecisionModal, OutcomeModal, LogModal, SignModal, FailModal } from '../components/GameModals';
+import { SurvivalReport } from '../components/SurvivalReport';
 import { setAmbient } from '../services/audio';
 import { flushSave } from '../services/saveService';
 import { stopSpeaking } from '../services/voice';
@@ -140,6 +143,7 @@ export default function GameScreen() {
     if (!spec || !chatOpen) return;
     releaseKeys();
     releasePointer();
+    return () => pointer.capture();
   }, [spec, chatOpen]);
   // Changing the graphics preset rebuilds the 3D canvas in place; the mission carries on.
   const worldKey = `${session}-${graphics}`;
@@ -245,6 +249,8 @@ export default function GameScreen() {
           <Loader2 className="animate-spin text-cyan" size={36} />
         </div>
       )}
+      {spec && worldReady && scenarioId === 'crashsite' && <WakeUp key={`wake-${session}`} />}
+      {spec && worldReady && !modal && !chatOpen && <MouseHint />}
       {engine && hasScenario && (
         <Hud
           key={runId}
@@ -271,11 +277,11 @@ export default function GameScreen() {
       </AnimatePresence>
 
       {engine && modal?.type === 'decision' && <DecisionModal key={modal.decision.id + modal.openedAt} engine={engine} decision={modal.decision} openedAt={modal.openedAt} />}
-      {engine && modal?.type === 'outcome' && <OutcomeModal engine={engine} outcome={modal.outcome} />}
+      {engine && modal?.type === 'outcome' && <OutcomeModal engine={engine} outcome={modal.outcome} seconds={modal.seconds} />}
       {engine && modal?.type === 'log' && <LogModal engine={engine} logId={modal.logId} />}
       {engine && modal?.type === 'sign' && <SignModal engine={engine} />}
       {modal?.type === 'complete' && (
-        <CompleteModal score={modal.score} breakdown={modal.breakdown} nextScenario={modal.nextScenario} onNext={nextChapter} onHome={toDashboard} />
+        <SurvivalReport report={modal.report} score={modal.score} last={!modal.nextScenario} onNext={nextChapter} onHome={toDashboard} />
       )}
       {modal?.type === 'fail' && <FailModal reason={modal.reason} onRetry={retry} onHome={() => { engine?.restoreCheckpoint(); void toDashboard(); }} />}
 

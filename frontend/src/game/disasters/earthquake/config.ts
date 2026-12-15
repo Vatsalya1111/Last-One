@@ -70,6 +70,10 @@ const objects: MapObject[] = [
     id: 'bench', kind: 'decision', sprite: 'bench', x: 960, y: 760, decisionId: 'workbench',
     label: { en: 'Electronics workbench', hi: 'इलेक्ट्रॉनिक्स वर्कबेंच' }, visibleWhen: { notFlags: ['nav_repaired'] },
   },
+  {
+    id: 'devi', kind: 'decision', sprite: 'person', x: 1150, y: 665, decisionId: 'devi', hidden: true,
+    label: { en: 'Someone in the dust', hi: 'धूल में कोई' }, visibleWhen: { flags: ['quake_over'], notFlags: ['devi_done'] },
+  },
   { id: 'hatch', kind: 'sign', sprite: 'hatch', x: 1000, y: 420, label: { en: 'Service passage hatch', hi: 'सर्विस पैसेज हैच' },
     text: { en: 'A hatch stencilled "SERVICE PASSAGE — OMEGA LINK". It leads down into darkness.', hi: 'एक हैच जिस पर लिखा है "सर्विस पैसेज — OMEGA लिंक"। यह नीचे अंधेरे में जाता है।' } },
   {

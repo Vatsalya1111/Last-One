@@ -6,8 +6,10 @@
  * React overlays read `useRuntime` for HUD/modals and call `choose()` etc.
  * Persistent consequences go through `useGame.applyEffects`.
  */
+import { TRAVEL, handicap, isStepBack, judge, secondsFor } from './consequences';
+import { buildReport, emptyRun, type LossCause, type RunLog } from '../report';
 import { stepStamina } from './stamina';
-import type { ActionDef, Condition, Decision, Effects, MapObject, Outcome, Rect, ScenarioConfig } from './types';
+import type { ActionDef, Condition, Decision, DecisionOption, Effects, MapObject, Outcome, Rect, ScenarioConfig } from './types';
 import { useRuntime } from './runtimeStore';
 import { useGame, type ProgressState } from '../../store/gameStore';
 import { CHAPTER_MAP } from '../../features/story/chapters';
@@ -59,6 +61,8 @@ export class DisasterEngine {
   private flushTimer = 0;
   private hudTimer = 0;
   private goodThisRun = 0;
+  /** Everything the survival report is made of. */
+  readonly runLog: RunLog;
   private discoveriesAtStart: number;
   /** Last known player position and facing (radians, 0 = east, clockwise on screen). Read by the minimap and compass. */
   player: { x: number; y: number };
@@ -69,6 +73,7 @@ export class DisasterEngine {
   lightOn = true;
   private flareUntil = 0;
   private pendingHydration = 0;
+  private pendingFood = 0;
   /** True while the player stands in a cover spot (earthquake). */
   inCover = false;
 
@@ -79,10 +84,14 @@ export class DisasterEngine {
     this.world = world;
     this.player = { ...cfg.spawn };
     const g = useGame.getState();
-    if (g.progress.health < 30) g.applyEffects({ health: 30 - g.progress.health }, { silent: true });
-    if (g.progress.energy < 30) g.applyEffects({ energy: 30 - g.progress.energy }, { silent: true });
-    if (g.progress.hydration < 30) g.applyEffects({ hydration: 30 - g.progress.hydration }, { silent: true });
+    this.travel();
+    for (const k of ['health', 'energy', 'hydration', 'food'] as const) {
+      const v = useGame.getState().progress[k];
+      if (v < 30) g.applyEffects({ [k]: 30 - v }, { silent: true });
+    }
     this.checkpoint = structuredClone(useGame.getState().progress);
+    const { health, food, hydration, inventory } = this.checkpoint;
+    this.runLog = emptyRun({ health, food, hydration, items: { ...inventory } });
     this.discoveriesAtStart = this.checkpoint.discoveries.length;
     this.seenFlags = new Set(this.checkpoint.flags);
     useRuntime.getState().set({
@@ -107,6 +116,17 @@ export class DisasterEngine {
     });
   }
 
+  /** The way from the last mission to this one: hours of walking. Happens once, not again on a retry. */
+  private travel() {
+    const g = useGame.getState();
+    const flag = `entered:${this.cfg.id}`;
+    if (g.progress.flags.includes(flag)) return;
+    const first = this.cfg.chapter === 'prologue';
+    const bad = first ? 0 : g.progress.injuries.length;
+    g.applyEffects({ flags: [flag], ...(first ? {} : { food: TRAVEL.food, hydration: TRAVEL.hydration, health: bad * TRAVEL.perInjury }) }, { silent: true });
+    if (bad) useGame.setState((s) => ({ progress: { ...s.progress, injuries: s.progress.injuries.map((i) => ({ ...i, worse: true })) } }));
+  }
+
   // ---------------------------------------------------------------- events
   on(evt: EngineEvent, fn: Listener) {
     this.listeners.set(evt, [...(this.listeners.get(evt) ?? []), fn]);
@@ -129,6 +149,10 @@ export class DisasterEngine {
     if (c.minHazard !== undefined && this.hazard < c.minHazard) return false;
     if (c.maxHazard !== undefined && this.hazard > c.maxHazard) return false;
     if (c.phase && c.phase !== this.phase) return false;
+    if (c.minHealth !== undefined && p.health < c.minHealth) return false;
+    if (c.minEnergy !== undefined && p.energy < c.minEnergy) return false;
+    if (c.minStamina !== undefined && this.stamina < c.minStamina) return false;
+    if (c.notInjured?.some((i) => p.injuries.some((x) => x.id === i))) return false;
     return true;
   }
 
@@ -160,7 +184,13 @@ export class DisasterEngine {
   }
 
   get canSprint() {
-    return !this.exhausted && this.stamina > 0 && !this.encumbered;
+    return !this.exhausted && this.stamina > 0 && !this.encumbered && handicap(useGame.getState().progress.injuries).sprint;
+  }
+
+  /** Speed multiplier from load, exhaustion, injuries and shaking ground. Both renderers use it. */
+  get pace() {
+    const { energy, injuries } = useGame.getState().progress;
+    return (this.encumbered ? 0.8 : 1) * (energy < 15 ? 0.7 : 1) * handicap(injuries).pace * (this.shaking && !this.inCover ? 0.6 : 1);
   }
 
   /** How far the player sees in fog: a burning flare beats the flashlight, which beats nothing. */
@@ -191,7 +221,7 @@ export class DisasterEngine {
     const { x, y } = this.player;
     return (
       active
-        .filter((o) => o.kind === 'decision' && !this.decided(o.decisionId!))
+        .filter((o) => o.kind === 'decision' && !o.hidden && !this.decided(o.decisionId!))
         .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null
     );
   }
@@ -270,7 +300,7 @@ export class DisasterEngine {
         wading = false;
         let dps = this.cfg.hazard.dps ?? 8;
         if (this.cfg.hazard.kind === 'flood' && this.has('life_jacket')) dps /= 2;
-        this.pendingDamage += dps * dt;
+        this.hurt('hazard', dps * dt);
       }
     }
     // Someone holding on under a table is protected from falling glass and shelves, and couldn't walk away from them.
@@ -278,20 +308,26 @@ export class DisasterEngine {
       if (this.check(z.activeWhen) && inRect(px, py, z)) {
         inHazard = true;
         wading = false;
-        this.pendingDamage += z.dps * dt;
+        this.hurt('zone', z.dps * dt);
       }
     }
-    if (g.progress.energy <= 0) this.pendingDamage += 1.5 * dt;
+    const body = handicap(g.progress.injuries);
+    if (body.bleed) this.hurt('injury', body.bleed * dt);
+    if (g.progress.energy <= 0) this.hurt('neglect', 1.5 * dt);
     if (moving) this.pendingEnergy -= 0.3 * dt;
-    else if (!inHazard && g.progress.energy < 60) this.pendingEnergy += 0.4 * dt;
+    else if (!inHazard && g.progress.energy < 60 && g.progress.food > 10) this.pendingEnergy += 0.4 * dt;
 
     // Thirst: slow at rest, faster on the move. Empty hurts.
-    this.pendingHydration -= (0.05 + (moving ? 0.05 : 0) + (sprinting ? 0.15 : 0)) * dt;
-    if (g.progress.hydration <= 0) this.pendingDamage += 1 * dt;
+    this.pendingHydration -= (0.05 + (moving ? 0.05 : 0) + (sprinting ? 0.15 : 0)) * body.thirst * dt;
+    if (g.progress.hydration <= 0) this.hurt('neglect', dt);
+
+    // Hunger: slower than thirst, but a ration is needed sooner or later.
+    this.pendingFood -= (0.06 + (moving ? 0.03 : 0) + (sprinting ? 0.06 : 0)) * dt;
+    if (g.progress.food <= 0) this.hurt('neglect', 0.5 * dt);
 
     // Stamina: about 5 seconds of sprinting, recovering more slowly when dehydrated.
     if (sprinting) this.pendingEnergy -= 0.5 * dt;
-    ({ stamina: this.stamina, exhausted: this.exhausted } = stepStamina(this, dt, sprinting, g.progress.hydration < 20));
+    ({ stamina: this.stamina, exhausted: this.exhausted } = stepStamina(this, dt, sprinting, g.progress.hydration < 20, body.breath));
 
     // Cover (earthquake): holding on under cover, or standing at a cover spot
     this.inCover = this.holding || (this.world.cover ? this.world.cover() : this.cfg.objects.some(
@@ -350,13 +386,32 @@ export class DisasterEngine {
     }
   }
 
+  private hurt(cause: LossCause, amount: number) {
+    this.pendingDamage += amount;
+    this.runLog.losses[cause] += amount;
+  }
+
+  /** Health lost at once, outside of a decision. */
+  strike(cause: LossCause, amount: number, injuries: Effects['injuries'] = []) {
+    this.runLog.losses[cause] += amount;
+    this.injure(injuries);
+    useGame.getState().applyEffects({ health: -amount, injuries });
+  }
+
+  private injure(list: Effects['injuries'] = []) {
+    const have = useGame.getState().progress.injuries;
+    for (const i of list) if (!have.some((x) => x.id === i)) this.runLog.injuries.push(i);
+  }
+
   private flushDamage() {
     const dmg = Math.round(this.pendingDamage);
     const en = Math.round(this.pendingEnergy);
     const water = Math.round(this.pendingHydration);
-    if (dmg !== 0 || en !== 0 || water !== 0) {
-      useGame.getState().applyEffects({ health: -dmg, energy: en, hydration: water }, { silent: true });
+    const food = Math.round(this.pendingFood);
+    if (dmg !== 0 || en !== 0 || water !== 0 || food !== 0) {
+      useGame.getState().applyEffects({ health: -dmg, energy: en, hydration: water, food }, { silent: true });
       this.pendingHydration -= water;
+      this.pendingFood -= food;
       if (dmg) {
         this.pendingDamage -= dmg;
       }
@@ -370,6 +425,7 @@ export class DisasterEngine {
     if (Math.hypot(px - x, py - y) > 38 || this.inCover || this.finished) return false;
     let dmg = this.cfg.hazard.debrisDamage ?? 12;
     if (this.has('helmet')) dmg = Math.round(dmg / 2);
+    this.runLog.losses.debris += dmg;
     useGame.getState().applyEffects({ health: -dmg }, { silent: true });
     toast(`-${dmg} ❤`, 'bad');
     return true;
@@ -532,9 +588,17 @@ export class DisasterEngine {
     g.evaluate();
   }
 
+  /** What would happen if the player chose this option right now. */
+  outcomeOf(opt: DecisionOption): Outcome {
+    return opt.outcomes.find((oc) => this.check(oc.when)) ?? opt.outcomes[opt.outcomes.length - 1];
+  }
+
   choose(d: Decision, optionId: string) {
     const opt = d.options.find((o) => o.id === optionId) ?? d.options[0];
-    const outcome: Outcome = opt.outcomes.find((oc) => this.check(oc.when)) ?? opt.outcomes[opt.outcomes.length - 1];
+    const outcome = this.outcomeOf(opt);
+    const seconds = secondsFor(opt, outcome);
+    if (!isStepBack(outcome)) this.runLog.choices.push(judge(d, opt, (o) => this.outcomeOf(o), (o) => this.check(o.requires), this.t, this.stamina));
+    this.injure(outcome.effects.injuries);
     const g = useGame.getState();
     const repeat = g.progress.flags.includes(`chose:${d.id}:${opt.id}`);
     const e: Effects = { ...outcome.effects };
@@ -544,9 +608,10 @@ export class DisasterEngine {
       if (d.orion.optionId === opt.id) e.trust = (e.trust ?? 0) + 4;
       else if (!d.orion.reliable) e.suspicion = (e.suspicion ?? 0) + 3;
     }
-    if (e.hazard) {
-      this.hazard = Math.min(99, this.hazard + e.hazard);
-    }
+    // Time passes for the disaster too. A few outcomes set their own figure.
+    this.t += seconds;
+    const rise = e.hazard ?? (this.hazardActive ? (this.world.rate ?? this.cfg.hazard.rate) * seconds : 0);
+    if (rise) this.hazard = Math.min(99, this.hazard + rise);
     g.applyEffects(e);
     if (!repeat) {
       g.recordDecision({ scenario: this.cfg.id, decisionId: d.id, optionId: opt.id, quality: outcome.quality });
@@ -554,7 +619,7 @@ export class DisasterEngine {
       logDecision(this.cfg.id, d.id, opt.id);
     }
     sfx(outcome.quality === 'bad' ? 'damage' : outcome.quality === 'good' ? 'success' : 'click');
-    useRuntime.getState().set({ modal: { type: 'outcome', decision: d, optionId: opt.id, outcome } });
+    useRuntime.getState().set({ modal: { type: 'outcome', decision: d, optionId: opt.id, outcome, seconds } });
     this.emit('world');
   }
 
@@ -595,14 +660,15 @@ export class DisasterEngine {
       { label: 'time', value: -Math.round(this.t * (this.world.timePenalty ?? r.timePenalty)) },
     ];
     const score = Math.max(50, breakdown.reduce((s, b) => s + b.value, 0));
+    const report = buildReport(this.cfg, this.runLog, { seconds: this.t, ...p });
     g.applyEffects(r.completion);
-    g.completeScenario(this.cfg.id, score);
+    g.completeScenario(this.cfg.id, score, { rating: report.rating, grade: report.grade });
     const next = CHAPTER_MAP[this.cfg.chapter].next;
     g.setChapter(next);
     logCompletion(this.cfg.id, score);
     sfx('success');
     useRuntime.getState().set({
-      modal: { type: 'complete', score, breakdown, nextScenario: !!CHAPTER_MAP[next].scenario },
+      modal: { type: 'complete', score, report, breakdown, nextScenario: !!CHAPTER_MAP[next].scenario },
       hazardActive: false,
     });
     this.emit('complete');

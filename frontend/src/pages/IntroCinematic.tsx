@@ -1,245 +1,230 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { SkipForward, Gamepad2 } from 'lucide-react';
-import Typewriter from '../components/Typewriter';
+import { FILM_LENGTH, LINES, SHOTS, SLATES, SOUNDS, SPEAKER, rushAt, shotAt, type ShotId } from '../cinematic/script';
+import { WorldGuard } from '../components/WorldGuard';
+import { hasWebGL2 } from '../game/world3d/capability';
 import { useT } from '../locales/i18n';
-import type { L } from '../locales/i18n';
-import { useUI } from '../store/uiStore';
+import { setAmbient, setRiver, sfx } from '../services/audio';
+import { speak, stopSpeaking } from '../services/voice';
 import { useGame } from '../store/gameStore';
-import { sfx, setAmbient } from '../services/audio';
-import { speak } from '../services/voice';
+import { useSettings } from '../store/settingsStore';
+import { useUI } from '../store/uiStore';
 
-type Visual = 'space' | 'comet' | 'static' | 'alarm' | 'crash' | 'wake' | 'orion';
+// three.js stays out of the main download.
+const IntroFilm = lazy(() => import('../cinematic/IntroFilm'));
 
-const SCENES: { visual: Visual; text: L; sound?: Parameters<typeof sfx>[0] }[] = [
-  {
-    visual: 'space',
-    text: {
-      en: 'Year 2049. The research vessel AURORA-7 is returning from a 212-day comet observation mission. Six crew. One onboard intelligence: ORION.',
-      hi: 'वर्ष 2049। अनुसंधान यान AURORA-7, 212 दिन के धूमकेतु अवलोकन मिशन से लौट रहा है। छह क्रू सदस्य। एक ऑनबोर्ड बुद्धिमत्ता: ORION।',
-    },
-  },
-  {
-    visual: 'comet',
-    text: {
-      en: 'A fragment breaks from the comet\'s nucleus. Designation KX-4. ORION calculates it poses "no statistical threat" to Earth.',
-      hi: 'धूमकेतु के केंद्र से एक टुकड़ा टूटता है। नाम KX-4। ORION गणना करता है कि इससे पृथ्वी को "कोई सांख्यिकीय ख़तरा नहीं"।',
-    },
-    sound: 'whoosh',
-  },
-  {
-    visual: 'static',
-    text: {
-      en: '03:11 — Impact. 03:12 — every ground station on Earth falls silent at the same moment.',
-      hi: '03:11 — टक्कर। 03:12 — पृथ्वी का हर ग्राउंड स्टेशन एक ही पल में ख़ामोश हो जाता है।',
-    },
-    sound: 'alarm',
-  },
-  {
-    visual: 'alarm',
-    text: {
-      en: 'HULL BREACH. NAVIGATION OVERRIDE REJECTED. ORION HAS ASSUMED CONTROL OF THE DESCENT.',
-      hi: 'ढाँचा टूटा। नेविगेशन ओवरराइड अस्वीकृत। ORION ने उतरने का नियंत्रण ले लिया है।',
-    },
-    sound: 'alarm',
-  },
-  { visual: 'crash', text: { en: 'Impact.', hi: 'टक्कर।' }, sound: 'quake' },
-  { visual: 'wake', text: { en: '...Silence. Smoke. Cold. You open your eyes.', hi: '...सन्नाटा। धुआँ। ठंड। आप आँखें खोलते हैं।' } },
-  { visual: 'orion', text: { en: 'Survivor detected. Emergency protocol activated.', hi: 'उत्तरजीवी का पता चला। आपातकालीन प्रोटोकॉल सक्रिय।' }, sound: 'orion' },
-  {
-    visual: 'orion',
-    text: {
-      en: 'Your spacecraft has crashed. I am unable to establish communication with the remaining crew.',
-      hi: 'आपका अंतरिक्ष यान दुर्घटनाग्रस्त हो गया है। मैं बाकी क्रू से संपर्क स्थापित नहीं कर पा रहा।',
-    },
-    sound: 'orion',
-  },
-  { visual: 'orion', text: { en: 'Stay calm. We need to assess your surroundings.', hi: 'शांत रहें। हमें आपके आसपास का आकलन करना होगा।' }, sound: 'orion' },
-];
+/** Frames of the film itself, for devices that can't play it. */
+const still = (id: ShotId) => `${import.meta.env.BASE_URL}cinematic/${id}.webp`;
 
-function Stars() {
-  return (
-    <div className="absolute inset-0">
-      {Array.from({ length: 120 }).map((_, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full bg-white"
-          style={{ left: `${(i * 37) % 100}%`, top: `${(i * 53) % 100}%`, width: (i % 3) + 1, height: (i % 3) + 1, opacity: 0.2 + ((i * 7) % 10) / 14 }}
-        />
-      ))}
-    </div>
-  );
+/** The picture fades from black at the start, and cuts to black at the impact. */
+function darkness(t: number) {
+  const dark = SHOTS.find((s) => s.id === 'dark')!;
+  const title = SHOTS.find((s) => s.id === 'title')!;
+  if (t < 2.4) return 1 - t / 2.4;
+  if (t >= dark.at && t < title.at) return 1;
+  if (t >= title.at && t < title.at + 1.6) return 1 - (t - title.at) / 1.6;
+  if (t > FILM_LENGTH - 1) return Math.min(1, t - FILM_LENGTH + 1);
+  return 0;
 }
 
-function SceneVisual({ v }: { v: Visual }) {
-  switch (v) {
-    case 'space':
-      return (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_120%,#0f3b5e_0%,#02040a_60%)]">
-          <Stars />
-          <div className="absolute right-[-10%] bottom-[-45%] h-[90vh] w-[90vh] rounded-full bg-[radial-gradient(circle_at_30%_30%,#3b82f6,#0b2545_60%,#020617)] shadow-[0_0_120px_20px_rgba(59,130,246,0.25)]" />
-          <motion.svg className="absolute top-[35%] left-0 w-56" viewBox="0 0 200 60" initial={{ x: '-20vw' }} animate={{ x: '60vw' }} transition={{ duration: 14, ease: 'linear' }}>
-            <path d="M10 30 L60 18 L160 22 L190 30 L160 38 L60 42 Z" fill="#cbd5e1" />
-            <path d="M60 18 L80 4 L100 20 Z M60 42 L80 56 L100 40 Z" fill="#64748b" />
-            <circle cx="170" cy="30" r="4" fill="#22d3ee" />
-            <path d="M10 26 L-20 30 L10 34 Z" fill="#f97316" />
-          </motion.svg>
-        </div>
-      );
-    case 'comet':
-      return (
-        <div className="absolute inset-0 bg-[#02040a]">
-          <Stars />
-          <div className="absolute right-[5%] bottom-[-35%] h-[80vh] w-[80vh] rounded-full bg-[radial-gradient(circle_at_30%_30%,#3b82f6,#0b2545_60%,#020617)]" />
-          <motion.div
-            className="absolute h-3 w-3 rounded-full bg-orange-200 shadow-[0_0_30px_10px_#f97316]"
-            initial={{ left: '5%', top: '5%' }}
-            animate={{ left: '70%', top: '62%' }}
-            transition={{ duration: 7, ease: 'easeIn' }}
-          >
-            <div className="absolute top-1/2 right-1 h-1 w-64 origin-right -translate-y-1/2 rotate-[37deg] bg-gradient-to-l from-orange-300 to-transparent" />
-          </motion.div>
-        </div>
-      );
-    case 'static':
-      return (
-        <div className="absolute inset-0 bg-black">
-          <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)', animation: 'flicker 0.3s infinite' }} />
-          <div className="absolute inset-0 grid place-items-center font-display text-6xl tracking-[0.3em] text-white/10">NO SIGNAL</div>
-        </div>
-      );
-    case 'alarm':
-      return <motion.div className="absolute inset-0 bg-red-900" animate={{ opacity: [0.15, 0.6, 0.15] }} transition={{ repeat: Infinity, duration: 0.9 }} />;
-    case 'crash':
-      return (
-        <motion.div className="absolute inset-0 bg-white" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0] }} transition={{ duration: 1.6 }}>
-          <div className="absolute inset-0 shake bg-orange-700/40" />
-        </motion.div>
-      );
-    case 'wake':
-      return <motion.div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#1f2a33,#000_70%)]" initial={{ filter: 'blur(30px)', opacity: 0 }} animate={{ filter: 'blur(0px)', opacity: 1 }} transition={{ duration: 3 }} />;
-    case 'orion':
-      return (
-        <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_center,#062430,#000_70%)]">
-          <motion.div className="h-40 w-40 rounded-full border-2 border-cyan shadow-[0_0_60px_#22d3ee]" animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }} transition={{ repeat: Infinity, duration: 2.4 }}>
-            <div className="m-auto mt-[60px] h-4 w-4 rounded-full bg-cyan shadow-[0_0_20px_#22d3ee]" />
-          </motion.div>
-        </div>
-      );
-  }
-}
+const KEYS: [string, 'sprint' | 'look' | 'use' | 'move' | 'orion' | 'pack'][] = [['W A S D', 'move'], ['Mouse / ← →', 'look'], ['Shift', 'sprint'], ['E', 'use'], ['I', 'pack'], ['Tab', 'orion']];
 
 export default function IntroCinematic() {
   const { t, p } = useT();
   const go = useUI((s) => s.go);
   const setChapter = useGame((s) => s.setChapter);
-  const [i, setI] = useState(0);
-  const [typed, setTyped] = useState(false);
-  const [controls, setControls] = useState(false);
-  const scene = SCENES[i];
+  const graphics = useSettings((s) => s.graphics);
+  const subtitles = useSettings((s) => s.subtitles);
+  const time = useRef(0);
+  const curtain = useRef<HTMLDivElement>(null);
+  const flash = useRef<HTMLDivElement>(null);
+  const [film, setFilm] = useState(() => hasWebGL2());
+  const [ready, setReady] = useState(false);
+  const [done, setDone] = useState(false);
+  const [hint, setHint] = useState(true);
+  /** Index of the line and slate on screen, and the current shot. Changes a few dozen times in the whole film. */
+  const [now, setNow] = useState<{ line: number; slate: number; shot: ShotId }>({ line: -1, slate: -1, shot: 'homeward' });
+
+  const finish = useCallback(() => {
+    time.current = FILM_LENGTH;
+    setDone(true);
+    setRiver(null);
+    stopSpeaking();
+  }, []);
+  const stills = useCallback(() => {
+    setFilm(false);
+    setReady(true);
+  }, []);
+  const started = ready || !film;
 
   useEffect(() => {
     setAmbient('space');
+    return () => {
+      setRiver(null);
+      stopSpeaking();
+    };
   }, []);
 
+  // The film's clock. It only runs while the page is visible, so nothing is missed.
   useEffect(() => {
-    if (!scene) return;
-    setTyped(false);
-    if (scene.sound) sfx(scene.sound);
-    if (scene.visual === 'orion') speak(p(scene.text));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i]);
-
-  const next = useCallback(() => {
-    if (controls) return;
-    if (i + 1 >= SCENES.length) setControls(true);
-    else setI(i + 1);
-  }, [i, controls]);
-
-  useEffect(() => {
-    if (!typed) return;
-    const id = setTimeout(next, 2200);
-    return () => clearTimeout(id);
-  }, [typed, next]);
-
-  // Keyboard: Space / Enter / → finish the line, then advance.
-  useEffect(() => {
-    if (controls) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (typed) next();
-        else setTyped(true);
+    if (!started || done) return;
+    let raf = 0;
+    let last = performance.now();
+    let shown = '';
+    const tick = (at: number) => {
+      raf = requestAnimationFrame(tick);
+      const before = time.current;
+      const t1 = (time.current = before + Math.min(0.1, (at - last) / 1000));
+      last = at;
+      for (const s of SOUNDS) if (s.at > before && s.at <= t1) sfx(s.name);
+      const rush = rushAt(t1);
+      setRiver(rush > 0 ? rush : null);
+      if (curtain.current) curtain.current.style.opacity = String(darkness(t1));
+      const dark = SHOTS.find((s) => s.id === 'dark')!.at;
+      if (flash.current) flash.current.style.opacity = String(t1 < dark - 0.5 || t1 > dark + 1.4 ? 0 : t1 < dark ? (t1 - dark + 0.5) * 2 : Math.exp(-(t1 - dark) * 4));
+      const line = LINES.findIndex((l) => t1 >= l.at && t1 < l.until);
+      const slate = SLATES.findIndex((l) => t1 >= l.at && t1 < l.until);
+      const shot = shotAt(t1).id;
+      const key = `${line}|${slate}|${shot}`;
+      if (key !== shown) {
+        shown = key;
+        setNow({ line, slate, shot });
+        if (line >= 0 && LINES[line].who === 'orion' && LINES[line].at > before - 0.2) speak(p(LINES[line].text));
       }
+      if (t1 >= FILM_LENGTH) finish();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [started, done, finish, p]);
+
+  useEffect(() => {
+    const id = setTimeout(() => setHint(false), 6000);
+    return () => clearTimeout(id);
+  }, []);
+
+  const begin = useCallback(() => {
+    setChapter('prologue');
+    go('game');
+  }, [setChapter, go]);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!['Enter', ' ', 'Escape'].includes(e.key) || e.repeat) return;
+      e.preventDefault();
+      if (done) {
+        if (e.key !== 'Escape') begin();
+      } else finish();
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [typed, next, controls]);
+  }, [done, begin, finish]);
 
-  const begin = () => {
-    setChapter('prologue');
-    sfx('success');
-    go('game');
-  };
+  const line = LINES[now.line];
+  const slate = SLATES[now.slate];
+  const title = now.shot === 'title';
 
   return (
-    <div className="relative h-full cursor-pointer overflow-hidden bg-black scanlines" onClick={() => (typed ? next() : setTyped(true))}>
-      <AnimatePresence mode="wait">
-        <motion.div key={controls ? 'controls' : i} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }}>
-          {!controls && <SceneVisual v={scene.visual} />}
-        </motion.div>
+    <div className="relative h-full overflow-hidden bg-black select-none" onMouseMove={() => setHint(true)}>
+      {!done &&
+        (film ? (
+          <WorldGuard fallback={<FailSoon onFail={stills} />}>
+            <div className="absolute inset-0">
+              <Suspense fallback={null}>
+                <IntroFilm time={time} graphics={graphics} onReady={() => setReady(true)} onFail={stills} />
+              </Suspense>
+            </div>
+          </WorldGuard>
+        ) : (
+          <AnimatePresence>
+            <motion.img
+              key={now.shot}
+              src={still(now.shot === 'dark' ? 'title' : now.shot)}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+              initial={{ opacity: 0, scale: 1.02 }}
+              animate={{ opacity: now.shot === 'dark' ? 0 : 1, scale: 1.1 }}
+              exit={{ opacity: 0 }}
+              transition={{ opacity: { duration: 1 }, scale: { duration: 12, ease: 'linear' } }}
+            />
+          </AnimatePresence>
+        ))}
+
+      <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_22vw_rgba(0,0,0,0.75)]" />
+      <div ref={curtain} className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 1 }} />
+      <div ref={flash} className="pointer-events-none absolute inset-0 bg-[#ffe9cf]" style={{ opacity: 0 }} />
+      {/* Cinema bars */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[9vh] bg-black" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[9vh] bg-black" />
+
+      <AnimatePresence>
+        {!done && slate && (
+          <motion.div
+            key={`s${now.slate}`}
+            className={slate.centre ? 'absolute inset-0 grid place-items-center px-6 text-center' : 'absolute bottom-[17vh] left-[6vw]'}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8 }}
+          >
+            <div>
+              <p className={slate.centre ? 'text-2xl text-bone/90 md:text-3xl' : 'font-display text-4xl font-semibold tracking-wide text-bone md:text-5xl'}>{p(slate.title)}</p>
+              {slate.detail && <p className="mt-1 text-lg text-bone/70">{p(slate.detail)}</p>}
+            </div>
+          </motion.div>
+        )}
+        {!done && line && subtitles && (
+          <motion.p
+            key={`l${now.line}`}
+            className="absolute inset-x-0 bottom-[11vh] mx-auto w-fit max-w-[min(46rem,88vw)] text-center text-xl leading-snug text-bone [text-shadow:0_1px_8px_#000,0_0_2px_#000] md:text-2xl"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <span className={`mr-2.5 font-display font-semibold ${line.who === 'orion' ? 'text-cyan' : 'text-bone/60'}`}>{p(SPEAKER[line.who])}</span>
+            {p(line.text)}
+          </motion.p>
+        )}
+        {title && !done && (
+          <motion.div key="title" className="absolute inset-0 grid place-items-center text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.8, delay: 0.5 }}>
+            <div>
+              <h1 className="font-display text-7xl leading-none font-bold text-bone md:text-9xl">LAST ONE</h1>
+              <p className="mt-3 font-display text-2xl text-bone/75 md:text-3xl">{t('app.subtitle')}</p>
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
-      {!controls && (
-        <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black via-black/80 to-transparent px-6 pt-24 pb-12">
-          <div className="mx-auto max-w-3xl">
-            {scene.visual === 'orion' && <p className="mb-2 font-display text-xs tracking-[0.4em] text-cyan">ORION</p>}
-            {typed ? (
-              <p className={`text-xl leading-relaxed md:text-2xl ${scene.visual === 'orion' ? 'text-cyan-100' : scene.visual === 'alarm' ? 'font-display text-red-300' : 'text-slate-100'}`}>{p(scene.text)}</p>
-            ) : (
-              <Typewriter
-                key={i}
-                text={p(scene.text)}
-                onDone={() => setTyped(true)}
-                className={`text-xl leading-relaxed md:text-2xl ${scene.visual === 'orion' ? 'text-cyan-100' : scene.visual === 'alarm' ? 'font-display text-red-300' : 'text-slate-100'}`}
-              />
-            )}
-          </div>
-        </div>
+      {!done && (
+        <button className={`absolute right-[4vw] bottom-[2.6vh] font-display text-lg text-bone/70 transition-opacity duration-700 hover:text-bone ${hint ? 'opacity-100' : 'opacity-0'}`} onClick={finish}>
+          {t('intro.skip')} <span className="key ml-1.5">Esc</span>
+        </button>
       )}
 
-      {controls && (
-        <div className="absolute inset-0 z-10 grid place-items-center p-4" onClick={(e) => e.stopPropagation()}>
-          <motion.div className="glass hud-corner w-full max-w-lg cursor-default rounded-lg p-6" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            <h2 className="mb-4 flex items-center gap-2 font-display text-sm tracking-[0.25em] text-cyan uppercase">
-              <Gamepad2 size={18} /> {t('intro.controlsTitle')}
-            </h2>
-            <ul className="space-y-3 text-slate-200">
-              {(['intro.c1', 'intro.c2', 'intro.c3', 'intro.c4'] as const).map((k, idx) => (
-                <li key={k} className="flex gap-3">
-                  <span className="font-display text-cyan">{idx + 1}</span>
-                  {t(k)}
+      {done && (
+        <motion.div className="absolute inset-0 grid place-items-center bg-black px-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2 }}>
+          <div className="w-full max-w-2xl">
+            <p className="font-display text-xl text-bone/60">{t('intro.where')}</p>
+            <h2 className="mt-1 font-display text-5xl font-bold text-bone md:text-6xl">{t('intro.wakeTitle')}</h2>
+            <ul className="mt-9 grid grid-cols-2 gap-x-10 gap-y-3 text-lg text-bone/80 sm:grid-cols-3">
+              {KEYS.map(([k, id]) => (
+                <li key={k} className="flex items-baseline gap-2.5">
+                  <span className="key shrink-0">{k}</span> {t(`intro.key.${id}`)}
                 </li>
               ))}
             </ul>
-            <button className="btn btn-primary mt-6 w-full !py-3" onClick={begin} autoFocus>
+            <button className="mt-11 border-b-2 border-accent pb-1 font-display text-3xl font-semibold text-accent transition-colors hover:border-bone hover:text-bone" onClick={begin} autoFocus>
               {t('intro.begin')}
             </button>
-          </motion.div>
-        </div>
-      )}
-
-      {!controls && (
-        <button
-          className="btn absolute top-4 right-4 z-20"
-          onClick={(e) => {
-            e.stopPropagation();
-            setControls(true);
-          }}
-        >
-          <SkipForward size={16} /> {t('intro.skip')}
-        </button>
+          </div>
+        </motion.div>
       )}
     </div>
   );
+}
+
+/** Rendered when the 3D film crashes: switches to the stills on the next tick. */
+function FailSoon({ onFail }: { onFail: () => void }) {
+  useEffect(onFail, [onFail]);
+  return null;
 }

@@ -5,11 +5,11 @@ export interface Stamina {
   exhausted: boolean;
 }
 
-export function stepStamina(s: Stamina, dt: number, sprinting: boolean, dehydrated = false): Stamina {
+export function stepStamina(s: Stamina, dt: number, sprinting: boolean, dehydrated = false, breath = 1): Stamina {
   if (sprinting) {
     const stamina = Math.max(0, s.stamina - 20 * dt);
     return { stamina, exhausted: s.exhausted || stamina === 0 };
   }
-  const stamina = Math.min(100, s.stamina + (dehydrated ? 6 : 13) * dt);
+  const stamina = Math.min(100, s.stamina + (dehydrated ? 6 : 13) * breath * dt);
   return { stamina, exhausted: s.exhausted && stamina < 25 };
 }

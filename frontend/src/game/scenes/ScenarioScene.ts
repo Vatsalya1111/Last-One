@@ -403,13 +403,9 @@ export class ScenarioScene extends Phaser.Scene {
     const len = Math.hypot(vx, vy);
     const sprinting = len > 0 && this.keys.SHIFT.isDown && engine.canSprint;
     if (len > 0) {
-      const p = useGame.getState().progress;
-      let speed = sprinting ? 265 : 175;
-      if (engine.encumbered) speed *= 0.8;
+      let speed = (sprinting ? 265 : 175) * engine.pace;
       const depth = engine.hazardDepth(this.player.x, this.player.y);
       if (depth > 0) speed *= engine.cfg.hazard.kind === 'landslide' ? 0.45 : 0.55;
-      if (p.energy < 15) speed *= 0.7;
-      if (engine.shaking && !engine.inCover) speed *= 0.6;
       body.setVelocity((vx / len) * speed, (vy / len) * speed);
       this.player.setRotation(Math.atan2(vy, vx));
       // Stuck against a wall while tap-moving: drop the target.

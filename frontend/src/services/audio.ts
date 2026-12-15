@@ -12,6 +12,10 @@ type Sfx =
   | 'thunder'
   | 'rubble'
   | 'glass'
+  | 'radio'
+  | 'static'
+  | 'impact'
+  | 'heartbeat'
   | 'click'
   | 'pickup'
   | 'damage'
@@ -130,6 +134,19 @@ export function sfx(name: Sfx) {
     case 'glass':
       [2300, 3100, 3900, 5200, 2700].forEach((f, i) => tone(f * (0.9 + Math.random() * 0.2), 0.16 + Math.random() * 0.2, 'triangle', 0.05, undefined, i * 0.045));
       return noiseBurst(0.35, 0.3, 6500);
+    case 'radio':
+      noiseBurst(0.09, 0.07, 2600);
+      return tone(1050, 0.05, 'sine', 0.03, undefined, 0.05);
+    case 'static':
+      noiseBurst(0.5, 0.16, 3800);
+      return noiseBurst(1.4, 0.07, 1900);
+    case 'impact':
+      noiseBurst(0.4, 0.7, 900);
+      noiseBurst(3.6, 0.9, 95);
+      return tone(58, 2.6, 'sine', 0.5, 24);
+    case 'heartbeat':
+      tone(62, 0.2, 'sine', 0.42, 40);
+      return tone(54, 0.24, 'sine', 0.32, 36, 0.26);
     case 'pickup':
       tone(660, 0.08, 'triangle', 0.15);
       return tone(990, 0.12, 'triangle', 0.15, undefined, 0.07);

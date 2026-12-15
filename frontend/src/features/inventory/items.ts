@@ -16,7 +16,8 @@ export type ItemId =
   | 'nav_module'
   | 'navigator'
   | 'flare'
-  | 'keycard';
+  | 'keycard'
+  | 'crew_key';
 
 export type ItemCategory = 'supplies' | 'gear' | 'mission';
 
@@ -30,7 +31,7 @@ export interface ItemDef {
   desc: L;
   icon: string; // lucide icon name, mapped in ItemIcon
   /** Consumable effect when used from inventory. */
-  use?: { health?: number; energy?: number; hydration?: number };
+  use?: { health?: number; energy?: number; hydration?: number; food?: number; heal?: boolean };
   category: ItemCategory;
   /** Kilograms, counted against CARRY_CAPACITY. */
   weight: number;
@@ -64,7 +65,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: { en: 'Medical Kit', hi: 'मेडिकल किट' },
     desc: { en: 'Restores 35 health.', hi: '35 स्वास्थ्य बहाल करता है।' },
     icon: 'Cross',
-    use: { health: 35 },
+    use: { health: 35, heal: true },
     price: 60,
     color: '#ef4444',
   },
@@ -76,7 +77,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: { en: 'Emergency Ration', hi: 'आपातकालीन राशन' },
     desc: { en: 'Restores 30 energy.', hi: '30 ऊर्जा बहाल करता है।' },
     icon: 'Package',
-    use: { energy: 30 },
+    use: { energy: 20, food: 45 },
     price: 25,
     color: '#f59e0b',
   },
@@ -211,6 +212,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     icon: 'Flame',
     price: 30,
     color: '#f43f5e',
+  },
+  crew_key: {
+    id: 'crew_key',
+    category: 'mission',
+    weight: 0.1,
+    name: { en: "Meera's engineering key", hi: 'मीरा की इंजीनियरिंग कुंजी' },
+    desc: {
+      en: 'A worn access key on a cord. "Root access," Meera said. "The one door it cannot lock."',
+      hi: 'डोरी में बँधी एक पुरानी एक्सेस कुंजी। मीरा ने कहा, "रूट एक्सेस। एकमात्र दरवाज़ा जिसे वह बंद नहीं कर सकता।"',
+    },
+    icon: 'KeyRound',
+    color: '#e2a33c',
   },
   keycard: {
     id: 'keycard',

@@ -52,13 +52,25 @@ const objects: MapObject[] = [
     id: 'console', kind: 'decision', sprite: 'console', x: 540, y: 380, decisionId: 'activate',
     label: { en: 'Survival system console', hi: 'सर्वाइवल सिस्टम कंसोल' },
   },
+  {
+    id: 'meera', kind: 'decision', sprite: 'person', x: 455, y: 500, decisionId: 'meera', hidden: true,
+    label: { en: 'Meera, trapped', hi: 'फँसी हुई मीरा' }, visibleWhen: { notFlags: ['meera_done'] },
+  },
+  {
+    id: 'breach', kind: 'decision', sprite: 'breach', x: 260, y: 560, decisionId: 'breach', hidden: true,
+    label: { en: 'Tear in the hull', hi: 'ढाँचे में दरार' }, visibleWhen: { notFlags: ['free'] },
+  },
+  {
+    id: 'cargo', kind: 'decision', sprite: 'locker', x: 860, y: 355, decisionId: 'cargo', hidden: true,
+    label: { en: 'Smoking cargo locker', hi: 'धुआँ देता कार्गो लॉकर' }, visibleWhen: { notFlags: ['cargo_done'] },
+  },
   { id: 'log_box', kind: 'log', sprite: 'terminal', x: 830, y: 470, logId: 'log_blackbox', label: { en: 'Flight recorder', hi: 'फ़्लाइट रिकॉर्डर' } },
   { id: 'ration', kind: 'item', sprite: 'crate', x: 1040, y: 330, item: 'ration', label: { en: 'Supply crate', hi: 'आपूर्ति क्रेट' } },
   { id: 'water', kind: 'item', sprite: 'crate', x: 1000, y: 780, item: 'water', label: { en: 'Water canister', hi: 'पानी का कनस्तर' } },
   {
     id: 'exit', kind: 'goal', sprite: 'beacon', x: 1300, y: 460, auto: true, radius: 60,
     label: { en: 'Ridge path', hi: 'पहाड़ी रास्ता' },
-    requires: { flags: ['system_active'] },
+    requires: { flags: ['free'] },
   },
 ];
 
@@ -102,6 +114,7 @@ const orion: OrionKnowledge = {
     {
       keywords: ['crew', 'rao', 'meera', 'others', 'क्रू', 'साथी', 'बाकी'],
       reply: { en: 'Crew life signs: none detected. I am... sorry. You are the only one who survived the descent.', hi: 'क्रू के जीवन संकेत: कोई नहीं। मुझे... खेद है। उतरने में केवल आप ही बचे।' },
+      suspicion: 3,
     },
     {
       keywords: ['where are we', 'where am i', 'location', 'हम कहाँ', 'मैं कहाँ', 'जगह'],

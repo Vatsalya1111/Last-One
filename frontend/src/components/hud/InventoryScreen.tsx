@@ -9,6 +9,7 @@ import { CARRY_CAPACITY, ITEMS, QUICK_SLOTS, carryWeight, type ItemCategory, typ
 import { useGame } from '../../store/gameStore';
 import { useT } from '../../locales/i18n';
 import { sfx } from '../../services/audio';
+import { INJURIES } from '../../game/engine/consequences';
 import { Avatar, ItemIcon, StatBar } from '../ui';
 
 const FILTERS: ('all' | ItemCategory)[] = ['all', 'supplies', 'gear', 'mission'];
@@ -22,7 +23,7 @@ const slotAt = (x: number, y: number) => {
 
 export default function InventoryScreen({ engine, onClose }: { engine?: DisasterEngine; onClose: () => void }) {
   const { t, p } = useT();
-  const { inventory: inv, quickSlots, health, energy, hydration } = useGame((s) => s.progress);
+  const { inventory: inv, quickSlots, health, energy, hydration, food, injuries } = useGame((s) => s.progress);
   const character = useGame((s) => s.character);
   const setQuickSlot = useGame((s) => s.setQuickSlot);
   const consume = useGame((s) => s.useItem);
@@ -118,7 +119,14 @@ export default function InventoryScreen({ engine, onClose }: { engine?: Disaster
           <p className="truncate font-display text-2xl leading-none font-semibold text-bone">{character.name}</p>
           <StatBar label={t('dash.health')} value={health} color="var(--color-bone)" danger={health < 30} />
           <StatBar label={t('dash.hydration')} value={hydration} color="#6ba9c9" danger={hydration < 20} />
+          <StatBar label={t('dash.food')} value={food} color="#c9a26b" danger={food < 20} />
           <StatBar label={t('dash.energy')} value={energy} color="#b7b08a" danger={energy < 15} />
+          {injuries.map((i) => (
+            <p key={i.id} className="border-l-2 border-blood pl-2 text-sm leading-snug text-bone/80">
+              <span className="block font-semibold text-bone">{p(INJURIES[i.id].name)}</span>
+              {p(i.worse ? INJURIES[i.id].worse : INJURIES[i.id].effect)}
+            </p>
+          ))}
         </section>
 
         {/* Pack */}
@@ -181,7 +189,7 @@ export default function InventoryScreen({ engine, onClose }: { engine?: Disaster
               <dl className="mt-4 space-y-1 text-sm">
                 <Stat label={t('inv.quantity')} value={String(inv[selected])} />
                 <Stat label={t('inv.weight')} value={`${(def.weight * inv[selected]!).toFixed(1)} kg`} />
-                {(['health', 'hydration', 'energy'] as const).map((k) => def.use?.[k] && <Stat key={k} label={t(`dash.${k}`)} value={`+${def.use[k]}`} good />)}
+                {(['health', 'hydration', 'food', 'energy'] as const).map((k) => def.use?.[k] && <Stat key={k} label={t(`dash.${k}`)} value={`+${def.use[k]}`} good />)}
                 {def.stat && <Stat label={t('inv.effects')} value={p(def.stat)} good />}
               </dl>
               {def.quick ? (

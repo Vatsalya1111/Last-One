@@ -1,14 +1,15 @@
 import { create } from 'zustand';
 import type { Decision, ObjectKind, Outcome, ScenarioConfig } from './types';
 import type { L } from '../../locales/i18n';
+import type { Report } from '../report';
 
 export type Modal =
   | null
   | { type: 'decision'; decision: Decision; openedAt: number }
-  | { type: 'outcome'; decision: Decision; optionId: string; outcome: Outcome }
+  | { type: 'outcome'; decision: Decision; optionId: string; outcome: Outcome; seconds: number }
   | { type: 'log'; logId: string }
   | { type: 'sign'; title: L; text: L }
-  | { type: 'complete'; score: number; breakdown: { label: string; value: number }[]; nextScenario: boolean }
+  | { type: 'complete'; score: number; report: Report; breakdown: { label: string; value: number }[]; nextScenario: boolean }
   | { type: 'fail'; reason: L }
   | { type: 'pause' }
   | { type: 'inventory' }

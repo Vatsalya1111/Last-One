@@ -29,6 +29,19 @@ export function moveDirection(k: Keys, yaw: number): [number, number] {
   return [(-s * f + c * r) / len, (-c * f - s * r) / len];
 }
 
+/** Radians per pixel of mouse movement at normal speed: the same in every mission, with the pointer captured or dragged. */
+export const LOOK = { speed: 0.0022, spike: 180, up: -0.7, down: 1.25 };
+
+/** Radians per second when turning with the arrow keys or the screen edge. */
+export const TURN = 2;
+
+/** Camera direction after a mouse movement. One event can't swing the view far: browsers report jumps after a slow frame. */
+export function turnView(v: { yaw: number; pitch: number }, dx: number, dy: number, o: { speed: number; invertY: boolean }) {
+  const limit = (d: number) => Math.max(-LOOK.spike, Math.min(LOOK.spike, d));
+  const k = LOOK.speed * o.speed;
+  return { yaw: v.yaw - limit(dx) * k, pitch: Math.min(LOOK.down, Math.max(LOOK.up, v.pitch + limit(dy) * k * (o.invertY ? -1 : 1))) };
+}
+
 export function pickGait(o: { moving: boolean; sprint: boolean; walk: boolean; crouched: boolean; canSprint: boolean }): Gait {
   if (o.crouched) return 'crouch';
   if (o.sprint && o.moving && o.canSprint) return 'sprint';

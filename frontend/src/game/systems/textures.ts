@@ -158,6 +158,22 @@ const SPRITES: Record<Sprite, { w: number; h: number; draw: (g: G) => void }> = 
       g.fillStyle(0x0c0a09).fillEllipse(35, 28, 44, 30);
     },
   },
+  person: {
+    w: 40, h: 24,
+    draw: (g) => {
+      g.fillStyle(0x8a2a22, 0.8).fillEllipse(22, 15, 30, 14);
+      g.fillStyle(0x3f6ea8).fillRoundedRect(10, 7, 24, 11, 5);
+      g.fillStyle(0xc98f6b).fillCircle(7, 12, 5);
+      g.fillStyle(0x6b7280).fillRect(17, 2, 5, 21);
+    },
+  },
+  breach: {
+    w: 46, h: 22,
+    draw: (g) => {
+      g.fillStyle(0x05070a).fillTriangle(2, 20, 12, 3, 24, 20).fillTriangle(18, 20, 32, 2, 44, 20);
+      g.lineStyle(2, 0x9aa4ad).lineBetween(2, 20, 12, 3).lineBetween(12, 3, 22, 16).lineBetween(22, 16, 32, 2).lineBetween(32, 2, 44, 20);
+    },
+  },
   core: {
     w: 90, h: 90,
     draw: (g) => {

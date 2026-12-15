@@ -11,6 +11,7 @@ import type { Vec3 } from './spec';
 /** The game around the player: the test street and the missions each supply their own. */
 export interface PlayerRules {
   canSprint: () => boolean;
+  canJump?: () => boolean;
   /** Speed multiplier from the survivor's condition. */
   pace?: () => number;
   /** Height of the water or mud surface at a place, if there is any. */
@@ -117,6 +118,7 @@ export function PlayerController({ rules, children }: { rules: PlayerRules; chil
 
     s.air = player.grounded ? 0 : s.air + dt;
     input.jump = Math.max(0, input.jump - dt);
+    if (input.jump > 0 && !(rules.canJump?.() ?? true)) input.jump = 0;
     if (player.swimming) {
       // Float: rise or sink towards swimming depth.
       input.jump = 0;

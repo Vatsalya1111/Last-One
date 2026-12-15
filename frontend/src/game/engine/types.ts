@@ -12,6 +12,7 @@
 import type { L } from '../../locales/i18n';
 import type { ItemId } from '../../features/inventory/items';
 import type { ChapterId } from '../../features/story/chapters';
+import type { InjuryId } from './consequences';
 
 export interface Rect {
   x: number;
@@ -28,6 +29,11 @@ export interface Condition {
   notItems?: ItemId[];
   minHazard?: number;
   maxHazard?: number;
+  minHealth?: number;
+  minEnergy?: number;
+  minStamina?: number;
+  /** None of these injuries. */
+  notInjured?: InjuryId[];
   phase?: string;
 }
 
@@ -36,6 +42,12 @@ export interface Effects {
   health?: number;
   energy?: number;
   hydration?: number;
+  food?: number;
+  injuries?: InjuryId[];
+  /** Treats every injury. */
+  heal?: boolean;
+  /** Extra seconds on top of the option's own. */
+  time?: number;
   xp?: number;
   credits?: number;
   score?: number;
@@ -78,6 +90,8 @@ export type Sprite =
   | 'hatch'
   | 'cave'
   | 'core'
+  | 'person'
+  | 'breach'
   | 'datapad'
   | 'pickup';
 
@@ -101,6 +115,8 @@ export interface MapObject {
   lockedText?: L;
   /** Effects applied on interaction (pickups / signs). */
   effects?: Effects;
+  /** Not announced: the compass ignores it and the map shows it only up close. */
+  hidden?: boolean;
   /** Goals: completes automatically when the player walks into radius. */
   auto?: boolean;
   radius?: number;
@@ -196,6 +212,10 @@ export interface DecisionOption {
   label: L;
   detail?: L;
   requires?: Condition;
+  /** Seconds it takes. The danger grows meanwhile. */
+  time?: number;
+  /** What it takes for this to go well; shown to the player with what they have. Match it with the first outcome's `when`. */
+  favours?: Condition;
   outcomes: Outcome[]; // first whose `when` matches is used
 }
 

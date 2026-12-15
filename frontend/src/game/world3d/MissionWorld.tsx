@@ -7,6 +7,7 @@ import { PX_PER_M } from '../engine/units';
 import { useGame } from '../../store/gameStore';
 import type { Graphics } from '../../store/settingsStore';
 import { BarrierView } from './Barriers';
+import { Casualty, EngineBlock, Fires } from './Crash';
 import { Dust } from './Dust';
 import { Buildings, Lighting, Props, Rocks, Scatter, Trees } from './Environment';
 import { FallingDebris } from './FallingDebris';
@@ -88,9 +89,10 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
       home: at(cfg.spawn.x, cfg.spawn.y),
       water,
       canSprint: () => engine.canSprint,
+      canJump: () => !useGame.getState().progress.injuries.some((i) => i.id === 'leg'),
       hold: () => engine.holding || useWorld.getState().under !== null,
-      pace: () => (engine.encumbered ? 0.8 : 1) * (useGame.getState().progress.energy < 15 ? 0.7 : 1) * (engine.shaking ? 0.6 : 1),
-      onHardLanding: (v) => useGame.getState().applyEffects({ health: -Math.round((v - 8) * 3) }),
+      pace: () => engine.pace,
+      onHardLanding: (v) => engine.strike('fall', Math.round((v - 8) * 3), v > 13 ? ['leg'] : []),
       step: ({ dt, moving, sprinting }) => {
         engine.update(dt, player.pos.x * PX_PER_M, player.pos.z * PX_PER_M, moving, sprinting);
         // Compass and map arrow follow the camera, as the player steers by it.
@@ -126,6 +128,8 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
     ];
     if (ready && !introduced.has(engine)) {
       introduced.add(engine);
+      // The story starts on the floor of the wreck.
+      if (cfg.id === 'crashsite') player.action = { clip: 'kneel', left: 4.2, lock: true };
       engine.run([{ type: 'orion', text: cfg.intro }]);
     }
     return () => off.forEach((f) => f());
@@ -174,6 +178,17 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
               <Mud engine={engine} />
               <River engine={engine} />
               <RopeBridge engine={engine} />
+            </>
+          )}
+          {cfg.objects
+            .filter((o) => o.sprite === 'person')
+            .map((o) => (
+              <Casualty key={o.id} engine={engine} object={o} at={world.at(o.x, o.y)} />
+            ))}
+          {cfg.dangerZones.some((z) => z.kind === 'fire') && <Fires engine={engine} spec={spec} />}
+          {cfg.id === 'crashsite' && (
+            <>
+              <EngineBlock at={[41.6, world.height(41.5, 10) + 1.5, 10]} />
             </>
           )}
           {cfg.hazard.debrisRate && <FallingDebris engine={engine} spec={spec} />}

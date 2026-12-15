@@ -140,6 +140,15 @@ const BENCH: Part[] = [
   [BRASS, [0.26, 0.05, 0.12], [0.5, 1.36, -0.2], [0, 0, -0.2]],
   ['#2f5540', [0.34, 0.02, 0.24], [0.35, 0.97, 0.16], [0, 0.3, 0]],
 ];
+/** Survival system console: sloped desk with two dead screens and one that still works. */
+const CONSOLE: Part[] = [
+  ['#4a5154', [1.5, 0.85, 0.6], [0, 0.42, 0]],
+  ['#5d6467', [1.56, 0.08, 0.8], [0, 0.9, 0.06], [0.28, 0, 0]],
+  ['#3a4043', [1.5, 0.75, 0.12], [0, 1.35, -0.26], [-0.12, 0, 0]],
+  [DARK, [0.5, 0.42, 0.02], [-0.48, 1.38, -0.18], [-0.12, 0, 0]],
+  [DARK, [0.3, 0.42, 0.02], [0.55, 1.38, -0.18], [-0.12, 0, 0]],
+  ...[-0.5, -0.3, -0.1, 0.1, 0.3, 0.5].map((x, i): Part => [i % 2 ? BRASS : '#23282a', [0.12, 0.03, 0.2], [x, 0.97, 0.12], [0.28, 0, 0]]),
+];
 const HATCH: Part[] = [
   ['#6b6d67', [1.9, 0.16, 1.9], [0, 0.04, 0]],
   ['#3c4346', [1.4, 0.08, 1.4], [0, 0.15, 0]],
@@ -253,6 +262,13 @@ function Look({ look, used }: { look: NonNullable<View['look']>; used: boolean }
           <Model name="metal_office_desk" />
         </group>
       );
+    case 'console':
+      return (
+        <>
+          <Parts parts={CONSOLE} />
+          <Glow color={used ? '#2c4a52' : '#e2a33c'} size={[0.42, 0.4, 0.02]} at={[0.05, 1.38, -0.175]} />
+        </>
+      );
     case 'bench':
       return <Parts parts={BENCH} />;
     case 'hatch':
@@ -261,6 +277,9 @@ function Look({ look, used }: { look: NonNullable<View['look']>; used: boolean }
       return <Parts parts={WRECK} />;
     case 'pickup':
       return <Parts parts={MARKER_BOX} />;
+    // Drawn by the mission's own scenery.
+    case 'person':
+    case 'breach':
     case 'none':
       return null;
     default:
@@ -280,10 +299,10 @@ function Look({ look, used }: { look: NonNullable<View['look']>; used: boolean }
 /** Half sizes of the objects that block the way. */
 const SOLID: Partial<Record<ObjectLook, Vec3>> = {
   car: [2.45, 1.1, 1.05], crate: [0.26, 0.23, 0.58], locker: [0.45, 0.95, 0.25], terminal: [0.3, 0.8, 0.2], bridge: [0.3, 0.45, 0.25], beacon: [0.2, 3, 0.2],
-  desk: [1.2, 0.47, 0.56], bench: [1.1, 0.48, 0.45], pickup: [0.24, 0.5, 0.26], debris: [0.9, 0.2, 0.3],
+  desk: [1.2, 0.47, 0.56], console: [0.78, 0.7, 0.35], bench: [1.1, 0.48, 0.45], pickup: [0.24, 0.5, 0.26], debris: [0.9, 0.2, 0.3],
 };
 const KIND_COLOR: Partial<Record<ObjectKind, string>> = { goal: '#7fc08a', decision: '#f0752e', item: '#ece8df', log: '#79cfdc', sign: '#939a9c', cover: '#5fb4e6' };
-const MARKER_HEIGHT: Partial<Record<ObjectLook, number>> = { car: 3.1, door: 2.9, locker: 2.3, terminal: 2.1, gate: 1.9, bridge: 1.6, ladder: 2.7, crate: 1.1, datapad: 0.8, beacon: 7, desk: 1.35, bench: 2, hatch: 1, debris: 1.5, pickup: 1.9, cave: 2.2, shelf: 2.7 };
+const MARKER_HEIGHT: Partial<Record<ObjectLook, number>> = { car: 3.1, door: 2.9, locker: 2.3, terminal: 2.1, gate: 1.9, bridge: 1.6, ladder: 2.7, crate: 1.1, datapad: 0.8, beacon: 7, desk: 1.35, bench: 2, hatch: 1, debris: 1.5, pickup: 1.9, cave: 2.2, shelf: 2.7, console: 2.1, person: 1.2, breach: 2.2 };
 
 function markerTexture(color: string) {
   const c = document.createElement('canvas');
