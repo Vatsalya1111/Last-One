@@ -11,7 +11,7 @@ const en = {
   'loading.step.network': 'Searching for signal',
   'loading.step.world': 'Rendering a broken world',
   'loading.ready': 'Press any key to continue',
-  'loading.offline': 'No uplink — offline mode',
+  'loading.offline': 'Ready. Progress is saved on this device',
   'loading.online': 'Uplink established',
 
   'auth.login': 'Log in',
@@ -34,8 +34,8 @@ const en = {
   'auth.err.username': 'Username must be 3–24 letters, digits, _ - .',
   'auth.err.email': 'Enter a valid email address',
   'auth.err.generic': 'Something went wrong. Try again.',
-  'auth.offlineNote': 'Server unreachable — your account is stored securely on this device only.',
-  'auth.demoNote': 'Demo authentication: passwords are hashed (scrypt on server, PBKDF2 offline). Not production identity.',
+  'auth.offlineNote': 'Accounts and progress are saved in this browser. To start right away, play as a guest.',
+  'auth.demoNote': 'Demo login: passwords are stored hashed, but there is no email check or password reset. Use a password you use nowhere else.',
 
   'char.title': 'Survivor profile',
   'char.subtitle': 'Configure the last crew member of AURORA-7',

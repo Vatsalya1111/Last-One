@@ -44,14 +44,14 @@ A single-player 2D top-down survival game that runs in the browser. Story: the s
 
 ## Tests
 - `frontend`: `npm test` runs 155 Vitest tests (3D movement, the 3D maps and their rules, presets and level checks, scenario data rules, engine behaviour, survival systems, a full-story playthrough, progression, scripted ORION). Helpers in `src/test/helpers.ts`.
-- `backend`: `pip install -r requirements-dev.txt`, then `python -m pytest` runs 29 tests (temporary SQLite per test, fake LLM via monkeypatch).
+- `backend`: `pip install -r requirements-dev.txt`, then `python -m pytest` runs 33 tests (temporary SQLite per test, or PostgreSQL with `TEST_DATABASE_URL`; fake LLM via monkeypatch).
 - When you add a scenario, `scenarioData.test.ts` checks it automatically. Add its walkthrough to `playthrough.test.ts`.
 
 ## Exact next steps
 0. **Phase 5 (after approval):** polish. Start with performance on integrated GPUs: see "What Phase 4 established" in the migration plan.
    - Testing tip: the in-app browser throttles `requestAnimationFrame` when covered. A replacement for tests must support `cancelAnimationFrame`, or every canvas rebuild leaves an extra render loop and the page freezes.
 1. Test the LLM path with a real key, and the TRUST ending.
-2. Deploy (docs/DEPLOYMENT_GUIDE.md) and test on mobile.
+2. Deployment: live at https://last-one-kappa-liart.vercel.app. Root `vercel.json` + `api/index.py` run the backend on Vercel with Neon PostgreSQL (docs/DEPLOYMENT_GUIDE.md, section A). Check `/api/health` there, then test on mobile.
 3. Do a full hand-played run of every scenario at normal speed, to check walking routes and hazard timing (balance).
 4. Add CI (GitHub Actions) running both test suites and the build.
 5. Code-split the main chunk (lazy-load Dashboard panels and EndingScreen).

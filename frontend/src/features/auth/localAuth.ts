@@ -58,7 +58,7 @@ export async function localRegister(username: string, email: string, password: s
 export async function localLogin(identifier: string, password: string) {
   const id = identifier.trim().toLowerCase();
   const acc = Object.values(all()).find((a) => a.username.toLowerCase() === id || a.email.toLowerCase() === id);
-  if (!acc) throw new Error('Invalid username or password');
+  if (!acc) throw new Error('There is no account with that name in this browser. Create one, or play as a guest.');
   const hash = await derive(password, unhex(acc.salt));
   if (hash !== acc.hash) throw new Error('Invalid username or password');
   return { username: acc.username, email: acc.email };

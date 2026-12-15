@@ -1,9 +1,9 @@
 """API tests: health, auth, saves, analytics and the ORION endpoint."""
-import sqlite3
 
 import pytest
 
 from app.core.config import settings
+from app.database.db import connect
 from app.core.security import hash_password, verify_password
 from app.schemas.models import AIContext, ChatIn
 from app.services.ai import orion
@@ -55,8 +55,8 @@ def test_register_validation(client, patch):
 
 def test_passwords_are_hashed_never_plaintext(client, user):
     _, body = user
-    conn = sqlite3.connect(settings.database_path)
-    stored = conn.execute("SELECT password_hash FROM users WHERE username = ?", (body["username"],)).fetchone()[0]
+    conn = connect()
+    stored = tuple(dict(conn.execute("SELECT password_hash FROM users WHERE username = ?", (body["username"],)).fetchone()).values())[0]
     conn.close()
     assert body["password"] not in stored
     assert stored.startswith("scrypt$")
@@ -68,8 +68,8 @@ def test_passwords_are_hashed_never_plaintext(client, user):
 def test_session_tokens_are_stored_hashed(client, user):
     headers, _ = user
     token = headers["Authorization"].split()[1]
-    conn = sqlite3.connect(settings.database_path)
-    rows = [r[0] for r in conn.execute("SELECT token_hash FROM sessions")]
+    conn = connect()
+    rows = [r["token_hash"] for r in conn.execute("SELECT token_hash FROM sessions")]
     conn.close()
     assert token not in rows
 
@@ -96,8 +96,8 @@ def test_save_and_resume(client, user):
     assert r1.status_code == 200
     assert r1.json()["exists"] is True
     client.put("/api/progress", json={**save, "state": {"chapter": "earthquake", "xp": 300}}, headers=headers)
-    conn = sqlite3.connect(settings.database_path)
-    assert conn.execute("SELECT version FROM player_saves").fetchone()[0] == 2  # bumped on every overwrite
+    conn = connect()
+    assert tuple(dict(conn.execute("SELECT version FROM player_saves").fetchone()).values())[0] == 2  # bumped on every overwrite
     conn.close()
 
     got = client.get("/api/progress", headers=headers).json()
@@ -182,8 +182,8 @@ def test_chat_with_llm(client, user, fake_llm):
     assert "survivor health 40/100" in fake_llm["system"]
     assert "rope" in fake_llm["system"]
     assert "higher ground" in fake_llm["system"]
-    conn = sqlite3.connect(settings.database_path)
-    assert conn.execute("SELECT COUNT(*) FROM ai_messages").fetchone()[0] == 2
+    conn = connect()
+    assert tuple(dict(conn.execute("SELECT COUNT(*) FROM ai_messages").fetchone()).values())[0] == 2
     conn.close()
 
 
@@ -221,3 +221,37 @@ def test_rate_limit(client, fake_llm):
 def test_hindi_prompt(fake_llm, client):
     client.post("/api/ai/chat", json={**_chat(), "language": "hi"})
     assert "Hindi" in fake_llm["system"]
+
+
+def test_without_a_database_the_game_is_told_to_save_locally(client, monkeypatch):
+    # 503 is what the frontend treats as "no server", so it falls back to the player's device.
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "database_url", None)
+    monkeypatch.setattr(settings, "has_storage", False)
+    assert client.get("/api/health").status_code == 503
+    assert client.post("/api/auth/guest").status_code == 503
+
+
+def test_an_unreachable_database_answers_503_without_details(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "database_url", "postgresql://someone:hidden@127.0.0.1:1/none")
+    r = client.get("/api/health")
+    assert r.status_code == 503
+    assert "hidden" not in r.text and "someone" not in r.text
+
+
+def test_names_are_unique_whatever_the_case(client, user):
+    _, body = user
+    again = {**body, "username": body["username"].upper(), "email": "other@example.test"}
+    assert client.post("/api/auth/register", json=again).status_code == 409
+    r = client.post("/api/auth/login", json={"identifier": body["email"].upper(), "password": body["password"], "remember": True})
+    assert r.status_code == 200
+
+
+def test_best_score_is_kept(client, user):
+    headers, _ = user
+    for score in (500, 900, 700):
+        r = client.post("/api/progress/complete", json={"scenario": "flood", "score": score}, headers=headers)
+    assert [c["best_score"] for c in r.json()["completions"]] == [900]

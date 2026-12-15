@@ -185,3 +185,12 @@ See session 2.
 - **Not tested:** repairing the navigator and the route it opens, the bridge without a rope in the final build, clearing the weir by hand, the service passage and elevator choices in 3D; sound by ear; the flare's light; other browsers; a person playing at normal pace.
 - **Known limits:** slow on integrated graphics (see the migration plan); no touch controls; the ground doesn't deform.
 - **Next recommended task:** Phase 5, starting with performance on integrated graphics, after approval.
+
+## Session 7 — 2026-12-15 — Backend on Vercel
+
+- **Why:** the live site had only the frontend, so accounts stayed in each browser and the login page said "Server unreachable".
+- **Implemented:** the FastAPI backend runs as a Vercel function next to the game; PostgreSQL when `DATABASE_URL` is set, SQLite otherwise; 503 without a database, on which the game saves in the browser; `/api/health` now checks the database; clearer login texts (EN, HI).
+- **Files created:** `vercel.json`, `api/index.py`, `requirements.txt`, `.python-version`. **Modified:** `backend/app/{main,core/config,database/db,api/auth,api/progress}.py`, backend tests, `api.ts`, `localAuth.ts`, locales, docs.
+- **Dependencies:** `psycopg[binary]` (backend).
+- **Tests:** 33/33 backend on SQLite and on a real PostgreSQL server; 155/155 frontend; `vercel build` on Linux, and the built function answered requests.
+- **Not tested yet:** the live site with a Neon database.

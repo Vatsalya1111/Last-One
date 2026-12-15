@@ -6,17 +6,20 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import ai, auth, progress
 from app.core.config import settings
-from app.database.db import init_db
+from app.database.db import get_conn, init_db
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
+    try:
+        init_db()
+    except HTTPException:
+        pass  # no database: the API answers 503 and the game saves on the player's device
     yield
 
 
@@ -36,4 +39,7 @@ app.include_router(ai.router)
 
 @app.get("/api/health", tags=["meta"])
 def health() -> dict:
+    """Says "ok" only when accounts and saves really work, because the game decides on this."""
+    with get_conn() as conn:
+        conn.execute("SELECT 1")
     return {"status": "ok", "service": "last-one-api", "llm": settings.llm_configured}

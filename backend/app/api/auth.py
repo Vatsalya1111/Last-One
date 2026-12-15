@@ -33,22 +33,21 @@ def _user_out(row: sqlite3.Row) -> UserOut:
 @router.post("/register", response_model=AuthOut, status_code=201)
 def register(body: RegisterIn, conn: sqlite3.Connection = Depends(db_dependency)) -> AuthOut:
     exists = conn.execute(
-        "SELECT 1 FROM users WHERE username = ? OR email = ?", (body.username, body.email)
+        "SELECT 1 FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)", (body.username, body.email)
     ).fetchone()
     if exists:
         raise HTTPException(status.HTTP_409_CONFLICT, "Username or email already registered")
-    cur = conn.execute(
-        "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
+    user = conn.execute(
+        "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?) RETURNING *",
         (body.username, body.email, hash_password(body.password)),
-    )
-    user = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    ).fetchone()
     return _issue(conn, user, settings.session_days)
 
 
 @router.post("/login", response_model=AuthOut)
 def login(body: LoginIn, conn: sqlite3.Connection = Depends(db_dependency)) -> AuthOut:
     user = conn.execute(
-        "SELECT * FROM users WHERE (username = ? OR email = ?) AND is_guest = 0",
+        "SELECT * FROM users WHERE (lower(username) = lower(?) OR lower(email) = lower(?)) AND is_guest = 0",
         (body.identifier.strip(), body.identifier.strip()),
     ).fetchone()
     if user is None or not verify_password(body.password, user["password_hash"] or ""):
@@ -59,8 +58,7 @@ def login(body: LoginIn, conn: sqlite3.Connection = Depends(db_dependency)) -> A
 @router.post("/guest", response_model=AuthOut, status_code=201)
 def guest(conn: sqlite3.Connection = Depends(db_dependency)) -> AuthOut:
     name = f"guest-{secrets.token_hex(3)}"
-    cur = conn.execute("INSERT INTO users (username, is_guest) VALUES (?, 1)", (name,))
-    user = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    user = conn.execute("INSERT INTO users (username, is_guest) VALUES (?, 1) RETURNING *", (name,)).fetchone()
     return _issue(conn, user, 7)
 
 

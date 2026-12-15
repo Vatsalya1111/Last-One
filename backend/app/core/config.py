@@ -10,7 +10,16 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env")
 
 
+def _postgres_url() -> str | None:
+    """DATABASE_URL, or the name a hosting integration gave it (POSTGRES_URL, or either with a prefix)."""
+    names = ["DATABASE_URL", "POSTGRES_URL", *sorted(k for k in os.environ if k.endswith(("_DATABASE_URL", "_POSTGRES_URL")))]
+    return next((v for v in (os.getenv(n, "").strip() for n in names) if v.startswith(("postgres://", "postgresql://"))), None)
+
+
 class Settings:
+    database_url: str | None = _postgres_url()
+    # Serverless hosts have no lasting disk, so a SQLite file there would lose every account.
+    has_storage: bool = bool(database_url) or not os.getenv("VERCEL")
     database_path: str = os.getenv("DATABASE_PATH", str(BASE_DIR / "data" / "last_one.db"))
     cors_origins: list[str] = [
         o.strip()

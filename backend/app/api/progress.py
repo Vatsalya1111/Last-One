@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
@@ -13,6 +14,10 @@ from app.schemas.models import CompletionIn, DecisionIn, SaveIn, SaveOut
 router = APIRouter(prefix="/api/progress", tags=["progress"])
 
 MAX_DOC_BYTES = 200_000
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 @router.get("", response_model=SaveOut)
@@ -40,10 +45,10 @@ def put_save(
         raise HTTPException(413, "Save too large")
     conn.execute(
         """INSERT INTO player_saves (user_id, character, settings, state, updated_at)
-           VALUES (?, ?, ?, ?, datetime('now'))
+           VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(user_id) DO UPDATE SET character = excluded.character, settings = excluded.settings,
-             state = excluded.state, version = version + 1, updated_at = excluded.updated_at""",
-        (user["id"], *docs),
+             state = excluded.state, version = player_saves.version + 1, updated_at = excluded.updated_at""",
+        (user["id"], *docs, _now()),
     )
     return get_save(user, conn)
 
@@ -70,10 +75,11 @@ def complete(
     body: CompletionIn, user: sqlite3.Row = Depends(current_user), conn: sqlite3.Connection = Depends(db_dependency)
 ) -> dict:
     conn.execute(
-        """INSERT INTO disaster_completions (user_id, scenario, best_score) VALUES (?, ?, ?)
-           ON CONFLICT(user_id, scenario) DO UPDATE SET best_score = MAX(best_score, excluded.best_score),
-             completed_at = datetime('now')""",
-        (user["id"], body.scenario, body.score),
+        """INSERT INTO disaster_completions (user_id, scenario, best_score, completed_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(user_id, scenario) DO UPDATE SET completed_at = excluded.completed_at,
+             best_score = CASE WHEN excluded.best_score > disaster_completions.best_score
+                               THEN excluded.best_score ELSE disaster_completions.best_score END""",
+        (user["id"], body.scenario, body.score, _now()),
     )
     rows = conn.execute(
         "SELECT scenario, best_score, completed_at FROM disaster_completions WHERE user_id = ?", (user["id"],)

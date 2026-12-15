@@ -60,9 +60,10 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return data as T;
 }
 
+/** True when accounts and cloud saves work. Allows for a server that has to wake up first. */
 export async function checkHealth(): Promise<boolean> {
   try {
-    const r = await api<{ status: string }>('/api/health', { timeoutMs: 3500 });
+    const r = await api<{ status: string }>('/api/health', { timeoutMs: 7000 });
     return r?.status === 'ok';
   } catch {
     return false;
