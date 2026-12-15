@@ -48,8 +48,11 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     // A static host (e.g. Vercel without a backend) answers /api with HTML.
     throw new NetworkError('Backend returned non-JSON');
   }
+  const detail = (data as { detail?: unknown } | null)?.detail;
+  // Our backend always sends JSON, and a reason with every error. Anything else comes from a static host:
+  // Vercel without the backend answers a POST with an empty 405.
+  if (data === null || (!res.ok && detail === undefined)) throw new NetworkError(`Not the game's backend (${res.status})`);
   if (!res.ok) {
-    const detail = (data as { detail?: unknown })?.detail;
     const msg = Array.isArray(detail)
       ? (detail[0] as { msg?: string })?.msg ?? 'Invalid input'
       : typeof detail === 'string'

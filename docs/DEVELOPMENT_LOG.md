@@ -193,4 +193,5 @@ See session 2.
 - **Files created:** `vercel.json`, `api/index.py`, `requirements.txt`, `.python-version`. **Modified:** `backend/app/{main,core/config,database/db,api/auth,api/progress}.py`, backend tests, `api.ts`, `localAuth.ts`, locales, docs.
 - **Dependencies:** `psycopg[binary]` (backend).
 - **Tests:** 33/33 backend on SQLite and on a real PostgreSQL server; 155/155 frontend; `vercel build` on Linux, and the built function answered requests.
+- **Bug found on the live site:** without a backend, Vercel answers a POST with an empty 405. The game took that for a refusal, so guest play, sign-up and login all failed. Any answer that isn't from our own backend now counts as "no server" (`api.ts`, 7 new tests in `services/__tests__/offline.test.ts`; 162 frontend tests in total).
 - **Not tested yet:** the live site with a Neon database.

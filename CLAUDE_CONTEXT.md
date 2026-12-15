@@ -43,7 +43,7 @@ A single-player 2D top-down survival game that runs in the browser. Story: the s
 - The backend rate limiter is in-memory (per process).
 
 ## Tests
-- `frontend`: `npm test` runs 155 Vitest tests (3D movement, the 3D maps and their rules, presets and level checks, scenario data rules, engine behaviour, survival systems, a full-story playthrough, progression, scripted ORION). Helpers in `src/test/helpers.ts`.
+- `frontend`: `npm test` runs 162 Vitest tests (the fallback without a server, 3D movement, the 3D maps and their rules, presets and level checks, scenario data rules, engine behaviour, survival systems, a full-story playthrough, progression, scripted ORION). Helpers in `src/test/helpers.ts`.
 - `backend`: `pip install -r requirements-dev.txt`, then `python -m pytest` runs 33 tests (temporary SQLite per test, or PostgreSQL with `TEST_DATABASE_URL`; fake LLM via monkeypatch).
 - When you add a scenario, `scenarioData.test.ts` checks it automatically. Add its walkthrough to `playthrough.test.ts`.
 
