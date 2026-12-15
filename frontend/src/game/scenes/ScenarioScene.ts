@@ -90,7 +90,7 @@ export class ScenarioScene extends Phaser.Scene {
 
     this.promptText = this.add
       .text(0, 0, '', {
-        fontFamily: 'Rajdhani, sans-serif',
+        fontFamily: 'Barlow Condensed, sans-serif',
         fontSize: '15px',
         color: '#e0faff',
         backgroundColor: 'rgba(3,10,14,0.85)',
@@ -105,7 +105,7 @@ export class ScenarioScene extends Phaser.Scene {
     this.syncWorld();
 
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE', false) as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE,SHIFT', false) as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-E', () => this.tryInteract());
     kb.on('keydown-SPACE', () => this.tryInteract());
 
@@ -245,7 +245,7 @@ export class ScenarioScene extends Phaser.Scene {
     }
     if (v.def.label && !v.label) {
       v.label = this.add
-        .text(x + w / 2, y + h / 2, '', { fontFamily: 'Rajdhani, sans-serif', fontSize: '13px', color: '#9fb3c4' })
+        .text(x + w / 2, y + h / 2, '', { fontFamily: 'Barlow Condensed, sans-serif', fontSize: '13px', color: '#9fb3c4' })
         .setOrigin(0.5)
         .setDepth(21)
         .setAlpha(0.85);
@@ -401,9 +401,11 @@ export class ScenarioScene extends Phaser.Scene {
       }
     }
     const len = Math.hypot(vx, vy);
+    const sprinting = len > 0 && this.keys.SHIFT.isDown && engine.canSprint;
     if (len > 0) {
       const p = useGame.getState().progress;
-      let speed = 175;
+      let speed = sprinting ? 265 : 175;
+      if (engine.encumbered) speed *= 0.8;
       const depth = engine.hazardDepth(this.player.x, this.player.y);
       if (depth > 0) speed *= engine.cfg.hazard.kind === 'landslide' ? 0.45 : 0.55;
       if (p.energy < 15) speed *= 0.7;
@@ -416,7 +418,7 @@ export class ScenarioScene extends Phaser.Scene {
       body.setVelocity(0, 0);
     }
 
-    engine.update(dt, this.player.x, this.player.y, len > 0);
+    engine.update(dt, this.player.x, this.player.y, len > 0, sprinting);
 
     this.renderHazard(dt);
     this.updateDebris(dt);
@@ -545,12 +547,12 @@ export class ScenarioScene extends Phaser.Scene {
     const rt = useRuntime.getState();
     if (best) {
       const locked = !this.engine.check(best.def.requires);
-      const label = best.def.label[useSettings.getState().language];
+      // The HUD prompt carries the full text; this only marks which object it means.
       this.promptText
-        .setText(`[E]  ${label}${locked ? '  🔒' : ''}`)
+        .setText(locked ? '🔒' : 'E')
         .setPosition(best.def.x, best.def.y - 30)
         .setVisible(!this.engine.paused);
-      if (prev !== best || rt.prompt?.locked !== locked) rt.set({ prompt: { label: best.def.label, locked } });
+      if (prev !== best || rt.prompt?.locked !== locked) rt.set({ prompt: { id: best.def.id, kind: best.def.kind, label: best.def.label, locked } });
     } else {
       this.promptText.setVisible(false);
       if (rt.prompt) rt.set({ prompt: null });
@@ -561,8 +563,7 @@ export class ScenarioScene extends Phaser.Scene {
     if (!this.fog || !this.lightImg) return;
     const cam = this.cameras.main;
     const th = this.engine.cfg.theme;
-    const hasLight = !!useGame.getState().progress.inventory.flashlight;
-    const radius = hasLight ? 300 : 190;
+    const radius = { dark: 190, light: 300, flare: 620 }[this.engine.vision];
     this.fog.clear();
     this.fog.fill(0x02050a, Math.min(0.92, th.fog));
     this.lightImg.setScale((radius * 2) / 512);

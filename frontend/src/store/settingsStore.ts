@@ -14,6 +14,8 @@ export interface SettingsState {
   aiVoice: boolean;
   textSize: TextSize;
   subtitles: boolean;
+  /** Play missions in 3D where a 3D version exists. */
+  world3d: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -27,6 +29,7 @@ export const defaultSettings = {
   aiVoice: false,
   textSize: 'md' as TextSize,
   subtitles: true,
+  world3d: true,
 };
 
 export const useSettings = create<SettingsState>()(

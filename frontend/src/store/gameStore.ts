@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Effects } from '../game/engine/types';
-import { ITEMS, type ItemId } from '../features/inventory/items';
+import { ITEMS, QUICK_SLOTS, syncQuickSlots, type ItemId, type QuickSlots } from '../features/inventory/items';
 import { QUESTS } from '../features/quests/quests';
 import { ACHIEVEMENTS } from '../features/achievements/achievements';
 import { CHAPTER_MAP, type ChapterId } from '../features/story/chapters';
@@ -36,10 +36,13 @@ export interface ProgressState {
   chapter: ChapterId;
   health: number;
   energy: number;
+  hydration: number;
   xp: number;
   credits: number;
   score: number;
   inventory: Partial<Record<ItemId, number>>;
+  /** The five always-visible slots (keys 1-5). */
+  quickSlots: QuickSlots;
   flags: string[];
   discoveries: string[];
   decisions: DecisionRecord[];
@@ -71,10 +74,12 @@ export function freshProgress(): ProgressState {
     chapter: 'prologue',
     health: 100,
     energy: 100,
+    hydration: 100,
     xp: 0,
     credits: 50,
     score: 0,
     inventory: { field_manual: 1 },
+    quickSlots: Array(QUICK_SLOTS).fill(null),
     flags: [],
     discoveries: [],
     decisions: [],
@@ -109,6 +114,8 @@ interface GameState {
   setChapter: (c: ChapterId) => void;
   applyEffects: (e: Effects, opts?: { silent?: boolean }) => void;
   useItem: (id: ItemId) => boolean;
+  /** Put an item in a quick slot (swapping if it already has one), or clear the slot with null. */
+  setQuickSlot: (slot: number, id: ItemId | null) => void;
   buyItem: (id: ItemId) => boolean;
   recordDecision: (d: DecisionRecord) => void;
   completeScenario: (id: string, score: number) => void;
@@ -173,6 +180,7 @@ export const useGame = create<GameState>((set, get) => {
 
       const health = clamp(p.health + (e.health ?? 0));
       const energy = clamp(p.energy + (e.energy ?? 0));
+      const hydration = clamp(p.hydration + (e.hydration ?? 0));
       const oldLevel = levelFor(p.xp);
       const xp = p.xp + Math.max(0, e.xp ?? 0);
       const credits = Math.max(0, p.credits + (e.credits ?? 0));
@@ -186,11 +194,13 @@ export const useGame = create<GameState>((set, get) => {
         progress: {
           ...p,
           inventory: inv,
+          quickSlots: syncQuickSlots(p.quickSlots, inv, e.items),
           flags: [...flags],
           counters,
           discoveries,
           health,
           energy,
+          hydration,
           xp,
           credits,
           score: p.score + (e.score ?? 0),
@@ -211,16 +221,31 @@ export const useGame = create<GameState>((set, get) => {
       const p = get().progress;
       const def = ITEMS[id];
       if (!def.use || !p.inventory[id]) return false;
-      if ((def.use.health && !def.use.energy && p.health >= 100) || (def.use.energy && !def.use.health && p.energy >= 100)) {
-        toast(tNow('inv.full', { stat: def.use.health ? tNow('dash.health') : tNow('dash.energy') }), 'info');
+      // Refuse only when nothing the item restores is needed.
+      const stats = (['health', 'energy', 'hydration'] as const).filter((k) => def.use![k]);
+      if (stats.every((k) => p[k] >= 100)) {
+        toast(tNow('inv.full', { stat: stats.map((k) => tNow(`dash.${k}`)).join(' / ') }), 'info');
         return false;
       }
-      get().applyEffects({ health: def.use.health, energy: def.use.energy, removeItems: [id] }, { silent: true });
+      get().applyEffects({ ...def.use, removeItems: [id] }, { silent: true });
       get().bump(`used_${id}`);
       toast(tNow('inv.used', { item: pNow(def.name) }), 'good');
       sfx('heal');
       return true;
     },
+
+    setQuickSlot: (slot, id) =>
+      patch((p) => {
+        if (slot < 0 || slot >= QUICK_SLOTS) return {};
+        const slots = [...p.quickSlots];
+        if (id) {
+          if (!ITEMS[id].quick || !p.inventory[id]) return {};
+          const from = slots.indexOf(id);
+          if (from >= 0) slots[from] = slots[slot];
+        }
+        slots[slot] = id;
+        return { quickSlots: slots };
+      }),
 
     buyItem: (id) => {
       const def = ITEMS[id];
@@ -264,7 +289,15 @@ export const useGame = create<GameState>((set, get) => {
       set({
         character: character && character.name ? { ...defaultCharacter, ...character } : defaultCharacter,
         hasCharacter: !!character?.name,
-        progress: progress ? { ...freshProgress(), ...progress, counters: { ...freshProgress().counters, ...progress.counters } } : freshProgress(),
+        progress: progress
+          ? {
+              ...freshProgress(),
+              ...progress,
+              counters: { ...freshProgress().counters, ...progress.counters },
+              // Saves from before quick slots existed: fill them from the pack.
+              quickSlots: syncQuickSlots(progress.quickSlots, progress.inventory, progress.quickSlots ? [] : (Object.keys(progress.inventory) as ItemId[])),
+            }
+          : freshProgress(),
       }),
 
     resetAll: () => set({ progress: freshProgress() }),

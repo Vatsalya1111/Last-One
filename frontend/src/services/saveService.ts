@@ -87,10 +87,10 @@ export async function attachSaves(userKey: string) {
   }
   useGame.getState().load(doc?.character ?? null, doc?.progress ?? null);
   if (doc?.settings?.language) {
-    const { language, masterVolume, musicVolume, sfxVolume, sfxOn, graphics, aiVoice, textSize, subtitles } = doc.settings;
+    const { language, masterVolume, musicVolume, sfxVolume, sfxOn, graphics, aiVoice, textSize, subtitles, world3d } = doc.settings;
     useSettings.getState().set(
       Object.fromEntries(
-        Object.entries({ language, masterVolume, musicVolume, sfxVolume, sfxOn, graphics, aiVoice, textSize, subtitles }).filter(
+        Object.entries({ language, masterVolume, musicVolume, sfxVolume, sfxOn, graphics, aiVoice, textSize, subtitles, world3d }).filter(
           ([, v]) => v !== undefined,
         ),
       ),

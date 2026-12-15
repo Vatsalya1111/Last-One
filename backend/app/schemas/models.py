@@ -81,6 +81,7 @@ class AIContext(BaseModel):
     mission: str | None = None
     health: int = 100
     energy: int = 100
+    hydration: int = 100
     inventory: list[str] = []
     recent_decisions: list[str] = []
     discoveries: list[str] = []

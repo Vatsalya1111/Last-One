@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Decision, Outcome, ScenarioConfig } from './types';
+import type { Decision, ObjectKind, Outcome, ScenarioConfig } from './types';
 import type { L } from '../../locales/i18n';
 
 export type Modal =
@@ -10,7 +10,9 @@ export type Modal =
   | { type: 'sign'; title: L; text: L }
   | { type: 'complete'; score: number; breakdown: { label: string; value: number }[]; nextScenario: boolean }
   | { type: 'fail'; reason: L }
-  | { type: 'pause' };
+  | { type: 'pause' }
+  | { type: 'inventory' }
+  | { type: 'map' };
 
 export interface RuntimeState {
   scenario: ScenarioConfig | null;
@@ -24,7 +26,14 @@ export interface RuntimeState {
   shaking: boolean;
   inHazard: boolean;
   elapsed: number;
-  prompt: { label: L; locked: boolean } | null;
+  prompt: { id: string; kind: ObjectKind; label: L; locked: boolean } | null;
+  stamina: number;
+  exhausted: boolean;
+  inCover: boolean;
+  lightOn: boolean;
+  /** Decisions made and logs read in this mission, out of all there are. */
+  explored: { done: number; total: number };
+  selectedSlot: number;
   subtitle: { text: string; tone: 'calm' | 'warn' | 'cold' } | null;
   modal: Modal;
   set: (p: Partial<RuntimeState>) => void;
@@ -43,6 +52,12 @@ export const useRuntime = create<RuntimeState>((set) => ({
   inHazard: false,
   elapsed: 0,
   prompt: null,
+  stamina: 100,
+  exhausted: false,
+  inCover: false,
+  lightOn: true,
+  explored: { done: 0, total: 0 },
+  selectedSlot: 0,
   subtitle: null,
   modal: null,
   set: (p) => set(p),

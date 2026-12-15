@@ -9,6 +9,7 @@ const ICONS: Record<string, LucideIcon> = {
   BookOpen, Cross, Package, Droplet, Flashlight, RadioTower, Radio, ScanLine, LifeBuoy, Cable, HardHat, Wrench, Cpu, Compass, Flame, KeyRound,
 };
 import { useUI } from '../store/uiStore';
+import { useRuntime } from '../game/engine/runtimeStore';
 import { useT } from '../locales/i18n';
 import { useSettings } from '../store/settingsStore';
 import { sfx } from '../services/audio';
@@ -83,17 +84,17 @@ export function StatBar({
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
     <div className={compact ? '' : 'space-y-1'}>
-      <div className="flex justify-between text-[0.72rem] tracking-[0.14em] uppercase">
+      <div className="flex justify-between text-sm">
         <span className="text-mute">{label}</span>
         <span className={danger ? 'text-danger' : 'text-slate-200'}>
           {Math.round(value)}
           {max === 100 ? '' : ` / ${max}`}
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/5">
+      <div className="h-1.5 overflow-hidden bg-black/60">
         <div
-          className={`h-full rounded-full transition-[width] duration-300 ${danger ? 'pulse-danger' : ''}`}
-          style={{ width: `${pct}%`, background: color, boxShadow: `0 0 10px ${color}` }}
+          className={`h-full transition-[width] duration-300 ${danger ? 'pulse-danger' : ''}`}
+          style={{ width: `${pct}%`, background: color }}
         />
       </div>
     </div>
@@ -102,6 +103,9 @@ export function StatBar({
 
 export function Toasts() {
   const toasts = useUI((s) => s.toasts);
+  // In a mission the top right belongs to the minimap, so the feed moves under the objective.
+  const inGame = useUI((s) => s.screen === 'game');
+  const inventoryOpen = useRuntime((s) => s.modal?.type === 'inventory');
   const tones = {
     info: 'border-cyan/40 text-cyan-100',
     good: 'border-ok/50 text-emerald-100',
@@ -110,15 +114,15 @@ export function Toasts() {
     ach: 'border-fuchsia-400/60 text-fuchsia-100',
   };
   return (
-    <div className="pointer-events-none fixed top-4 right-4 z-[60] flex w-72 flex-col gap-2" aria-live="polite">
+    <div className={`pointer-events-none fixed z-[60] flex flex-col gap-1.5 ${inventoryOpen ? 'right-4 bottom-4 w-60' : inGame ? 'top-48 left-3 w-60 md:left-5' : 'top-4 right-4 w-72'}`} aria-live="polite">
       <AnimatePresence>
-        {toasts.map((t) => (
+        {(inGame ? toasts.slice(-3) : toasts).map((t) => (
           <motion.div
             key={t.id}
-            initial={{ x: 40, opacity: 0 }}
+            initial={{ x: inGame ? -24 : 24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 40, opacity: 0 }}
-            className={`glass rounded-md border-l-4 px-3 py-2 text-sm font-semibold ${tones[t.tone]}`}
+            exit={{ opacity: 0 }}
+            className={`glass border-l-2 px-3 py-1.5 text-sm font-semibold ${tones[t.tone]}`}
           >
             {t.text}
           </motion.div>
@@ -197,9 +201,9 @@ export function ItemIcon({ name, size = 20, color }: { name: string; size?: numb
   return <Cmp size={size} color={color} />;
 }
 
-const SKIN = ['#f5d5b8', '#e8b48c', '#c68a5e', '#9a6440', '#6b4428'];
-const HAIR = ['#111111', '#3b2414', '#7a4a21', '#c9a15b', '#9ca3af'];
-const OUTFIT = ['#2563eb', '#4d7c0f', '#ea580c', '#e5e7eb'];
+export const SKIN = ['#f5d5b8', '#e8b48c', '#c68a5e', '#9a6440', '#6b4428'];
+export const HAIR = ['#111111', '#3b2414', '#7a4a21', '#c9a15b', '#9ca3af'];
+export const OUTFIT = ['#3f5f80', '#5b673f', '#b5582c', '#c7c5bb'];
 
 /** Procedural character portrait (SVG). */
 export function Avatar({

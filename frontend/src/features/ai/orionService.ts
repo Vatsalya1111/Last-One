@@ -54,6 +54,7 @@ export async function askOrion(message: string): Promise<{ text: string; source:
             mission: CHAPTER_MAP[p.chapter].mission.en,
             health: p.health,
             energy: p.energy,
+            hydration: p.hydration,
             inventory: Object.keys(p.inventory).map((id) => ITEMS[id as keyof typeof ITEMS]?.name.en ?? id),
             recent_decisions: p.decisions.slice(-5).map((d) => `${d.decisionId}:${d.optionId}`),
             discoveries: p.discoveries,

@@ -1,9 +1,10 @@
-import { Target, Backpack, Trophy, Settings as SettingsIcon, ShoppingCart, Lock, CheckCircle2, Circle, Cpu, Coins } from 'lucide-react';
+import { Target, Trophy, Settings as SettingsIcon, ShoppingCart, Lock, CheckCircle2, Circle, Cpu, Coins } from 'lucide-react';
 import { Panel, ItemIcon, LangToggle } from './ui';
 import OrionChat from './OrionChat';
 import { useT } from '../locales/i18n';
 import type { DictKey } from '../locales/en';
 import { useGame } from '../store/gameStore';
+import { can3D } from '../game/world3d/capability';
 import { useUI } from '../store/uiStore';
 import { useSettings } from '../store/settingsStore';
 import { useAuth } from '../store/authStore';
@@ -73,50 +74,6 @@ export function MissionsPanel({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
-    </Panel>
-  );
-}
-
-export function InventoryGrid() {
-  const { t, p } = useT();
-  const inv = useGame((s) => s.progress.inventory);
-  const useItem = useGame((s) => s.useItem);
-  const entries = Object.entries(inv).filter(([, n]) => n) as [ItemId, number][];
-  if (!entries.length) return <p className="text-sm text-mute">{t('inv.empty')}</p>;
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      {entries.map(([id, n]) => {
-        const it = ITEMS[id];
-        return (
-          <div key={id} className="flex gap-3 rounded-md border border-line bg-black/30 p-3">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-black/60 ring-1" style={{ color: it.color, boxShadow: `inset 0 0 12px ${it.color}33` }}>
-              <ItemIcon name={it.icon} color={it.color} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">
-                {p(it.name)} {n > 1 && <span className="text-xs text-mute">{t('inv.qty', { n })}</span>}
-              </p>
-              <p className="text-xs leading-snug text-slate-400">{p(it.desc)}</p>
-            </div>
-            {it.use ? (
-              <button className="btn self-center !px-2.5 !py-1 !text-xs" onClick={() => useItem(id)}>
-                {t('inv.use')}
-              </button>
-            ) : (
-              <span className="self-center text-[0.6rem] tracking-wider text-mute uppercase">{t('inv.passive')}</span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function InventoryPanel({ onClose }: { onClose: () => void }) {
-  const { t } = useT();
-  return (
-    <Panel title={t('inv.title')} onClose={onClose} wide icon={<Backpack size={16} />}>
-      <InventoryGrid />
     </Panel>
   );
 }
@@ -206,7 +163,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 function Slider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   return (
-    <input type="range" min={0} max={1} step={0.05} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} className="w-36 accent-cyan-400" />
+    <input type="range" min={0} max={1} step={0.05} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} className="w-36 accent-accent" />
   );
 }
 
@@ -255,6 +212,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             {t(`set.graphics.${g}` as DictKey)}
           </button>
         ))}
+      </Row>
+      <Row label={t('set.world3d')}>
+        {!can3D() && <span className="text-xs text-mute">{t('set.world3dUnsupported')}</span>}
+        <Toggle label={t('set.world3d')} on={s.world3d && can3D()} onChange={(v) => s.set({ world3d: v && can3D() })} />
       </Row>
       <Row label={t('set.aiVoice')}>
         {!voiceSupported() && <span className="text-xs text-mute">{t('set.voiceUnsupported')}</span>}

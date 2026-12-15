@@ -35,6 +35,7 @@ export interface Condition {
 export interface Effects {
   health?: number;
   energy?: number;
+  hydration?: number;
   xp?: number;
   credits?: number;
   score?: number;

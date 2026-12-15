@@ -13,6 +13,8 @@ import EndingScreen from './pages/EndingScreen';
 
 // The game screen pulls in Phaser (~1 MB); load it only when needed.
 const GameScreen = lazy(() => import('./pages/GameScreen'));
+// Three.js and the physics engine are another ~3 MB.
+const World3DScreen = lazy(() => import('./pages/World3DScreen'));
 
 export default function App() {
   const screen = useUI((s) => s.screen);
@@ -51,6 +53,11 @@ export default function App() {
               }
             >
               <GameScreen />
+            </Suspense>
+          )}
+          {screen === 'world3d' && (
+            <Suspense fallback={<div className="h-full bg-ink" />}>
+              <World3DScreen />
             </Suspense>
           )}
           {screen === 'ending' && <EndingScreen />}

@@ -29,6 +29,7 @@ function EffectChips({ e }: { e: Effects }) {
   const chips: { text: string; good: boolean }[] = [];
   if (e.health) chips.push({ text: `${e.health > 0 ? '+' : ''}${e.health} ${t('dash.health')}`, good: e.health > 0 });
   if (e.energy) chips.push({ text: `${e.energy > 0 ? '+' : ''}${e.energy} ${t('dash.energy')}`, good: e.energy > 0 });
+  if (e.hydration) chips.push({ text: `${e.hydration > 0 ? '+' : ''}${e.hydration} ${t('dash.hydration')}`, good: e.hydration > 0 });
   if (e.xp) chips.push({ text: `+${e.xp} XP`, good: true });
   if (e.credits) chips.push({ text: `+${e.credits} ${t('dash.credits')}`, good: true });
   if (e.hazard) chips.push({ text: `+${e.hazard}% ${t('game.hazard')}`, good: false });

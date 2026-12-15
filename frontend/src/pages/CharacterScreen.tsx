@@ -73,7 +73,7 @@ export default function CharacterScreen() {
         </div>
         <div className="glass hud-corner grid gap-6 rounded-lg p-6 md:grid-cols-[260px_1fr]">
           <div className="flex flex-col items-center gap-4">
-            <div className="rounded-xl p-1 ring-2 ring-cyan/40 shadow-[0_0_40px_-10px_#22d3ee]">
+            <div className="rounded-xl p-1 ring-2 ring-cyan/40">
               <Avatar {...c} size={220} />
             </div>
             <p className="font-display text-lg tracking-[0.2em]">{c.name || '—'}</p>

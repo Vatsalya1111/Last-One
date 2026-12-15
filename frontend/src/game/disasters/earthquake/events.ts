@@ -26,6 +26,8 @@ const events: ScenarioEvent[] = [
   {
     id: 'foreshock',
     trigger: { type: 'time', at: 24 },
+    // Pointless once the main quake has begun, and its short shake would cut the real one off.
+    when: { notFlags: ['quake_on', 'quake_over'] },
     actions: [
       { type: 'shake', seconds: 2, intensity: 0.004 },
       {

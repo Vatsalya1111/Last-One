@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Screen = 'loading' | 'auth' | 'character' | 'dashboard' | 'intro' | 'game' | 'ending';
+export type Screen = 'loading' | 'auth' | 'character' | 'dashboard' | 'intro' | 'game' | 'world3d' | 'ending';
 export type Panel = null | 'missions' | 'inventory' | 'ai' | 'achievements' | 'settings' | 'store';
 
 export interface Toast {

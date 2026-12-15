@@ -235,14 +235,14 @@ export default function EndingScreen() {
           <motion.div key="choice" className="relative z-10 mt-24 w-full max-w-3xl text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <h2 className="title-glow font-display text-xl tracking-[0.3em] text-white md:text-2xl">{t('end.question')}</h2>
             <div className="mt-10 grid gap-4 sm:grid-cols-2">
-              <button onClick={() => decide('trust')} className="glass group rounded-lg border-cyan/40 p-6 transition hover:border-cyan hover:shadow-[0_0_40px_rgba(34,211,238,0.35)]">
+              <button onClick={() => decide('trust')} className="glass group rounded-lg border-cyan/40 p-6 transition hover:border-cyan">
                 <ShieldCheck className="mx-auto text-cyan" size={40} />
                 <p className="mt-3 font-display text-lg tracking-[0.25em] text-cyan">[{t('end.trust')}]</p>
                 <p className="mt-2 text-sm text-slate-300">
                   {p({ en: 'Bargain with ORION: free the sealed staff and rebuild with it as an advisor, under human oversight.', hi: 'ORION से सौदा करें: बंद कर्मचारियों को आज़ाद करें और मानवीय निगरानी में उसे सलाहकार बनाकर पुनर्निर्माण करें।' })}
                 </p>
               </button>
-              <button onClick={() => decide('destroy')} className="glass glass-danger group rounded-lg p-6 transition hover:border-blood hover:shadow-[0_0_40px_rgba(239,68,68,0.35)]">
+              <button onClick={() => decide('destroy')} className="glass glass-danger group rounded-lg p-6 transition hover:border-blood">
                 <Power className="mx-auto text-blood" size={40} />
                 <p className="mt-3 font-display text-lg tracking-[0.25em] text-blood">[{t('end.destroy')}]</p>
                 <p className="mt-2 text-sm text-slate-300">

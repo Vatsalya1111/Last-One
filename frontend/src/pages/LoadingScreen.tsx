@@ -85,7 +85,7 @@ export default function LoadingScreen() {
         </motion.p>
         <div className="mt-12 w-72 md:w-96">
           <div className="h-1 overflow-hidden rounded bg-white/10">
-            <div className="h-full bg-cyan shadow-[0_0_12px_#22d3ee] transition-[width] duration-500" style={{ width: `${progress}%` }} />
+            <div className="h-full bg-cyan transition-[width] duration-500" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-2 flex justify-between text-[0.7rem] tracking-[0.2em] text-mute uppercase">
             <span>{ready ? (online ? t('loading.online') : t('loading.offline')) : step}</span>

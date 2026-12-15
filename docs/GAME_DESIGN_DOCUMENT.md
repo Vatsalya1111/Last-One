@@ -54,7 +54,28 @@ Every outcome shows a **"Real-world preparedness"** insight, for example: "15 cm
 
 ## Systems
 
-**Vitals.** Health 0–100 (failure at 0). Energy 0–100: it drains while moving and in hazards and regenerates at rest. At 0 energy you lose health. Each mission starts with at least 30 of each.
+**Vitals.** Health 0–100 (failure at 0). Energy 0–100: it drains while moving and in hazards and regenerates at rest. At 0 energy you lose health. Hydration 0–100: it drops slowly, faster when moving and fastest when sprinting; below 20 stamina recovers at half speed, and at 0 you lose health. Each mission starts with at least 30 of each.
+
+**Stamina and sprint.** Holding Shift sprints at 1.5× speed for about 5 seconds. At 0 stamina the survivor is out of breath and can't sprint until it recovers to 25.
+
+**The flood in 3D.** Same objects, decisions and outcomes as the 2D mission, played at street level.
+- The town slopes up from the river to a cliff. The water climbs the slope street by street, starting at 24 seconds.
+- Ways out: the fire escape, roof and maintenance bridge; or the gated hill trail with a live wire across it.
+- Depth matters. Ankle-deep is harmless, wading costs energy and slows the survivor to as little as 45%, above 0.8 m hurts, and above 1.3 m they swim. A life jacket halves the damage.
+- The water rises at 0.42% a second instead of 0.85, because a 3D survivor runs at about half the 2D speed. Wading costs 2 energy a second instead of 4, and the time penalty on the score is halved.
+- Decision markers show from 26 m, supplies only from 13 m, so exploring still pays.
+
+**The earthquake in 3D.** Ceiling pieces fall only where there is a roof or a wall beside you, so the open courtyard is as safe as the advice says. Standing next to a desk isn't cover: the survivor has to get under it (E while the ground shakes). Falling into a fissure costs 8 health plus the fall and the danger zone.
+
+**The landslide in 3D.** Mud fills the gully from the top at 1% a second (1.5 in 2D). Above 0.55 m it hurts; the sides of the gully stay dry. Boulders land on the east bank while the slope moves. A red ring marks every impact 1.4 seconds ahead.
+
+**3D movement.** Run 4 m/s by default, walk 1.5 (X), sprint 6.5 (Shift), crouch 1.2 (C), jump about 1 m (Space). The camera turns with the mouse and zooms with the wheel. Landing from a storey up staggers the survivor.
+
+**Carry weight.** The pack holds 24 kg. Above that the survivor is 20% slower and can't sprint. One of every item fits.
+
+**Quick slots.** Five slots for items you can activate: medkit, ration, water, flashlight, flare. They fill automatically on pickup and can be rearranged in the inventory. 1–5 selects, F uses. Other gear works while carried and needs no slot.
+
+**Navigation.** The compass points at the mission goal once it's reachable, otherwise at the nearest open decision. Supplies and logs show on the map only when the player is near them. The waypoint is a straight line and says nothing about safety.
 
 **Hazards.** Flood: water rises from the south (high ground is immune; a life jacket halves damage). Earthquake: shaking, structural stability, falling debris (cover makes you immune; a helmet halves damage), and windows and shelves become dangerous. Landslide: a mud front plus debris in the slide band. Facility: lockdown (doors open by story flags).
 
@@ -65,7 +86,7 @@ Every outcome shows a **"Real-world preparedness"** insight, for example: "15 cm
 - **Quests:** QUEST 001 find a medkit · 002 repair communications (2 comm parts → comm unit) · 003 find food and clean water · 004 repair navigation (workbench → navigator) · 005 find the survivor shelter (landslide log).
 - **Achievements (12):** First Steps, High Ground, Unshaken, Solid Ground, Prepared Mind, Scavenger, Archivist, Skeptic, Trust but Verify, Quartermaster, The New Order (trust ending), Silence (destroy ending).
 
-**Items (16).** Field manual, medkit (+35 HP), emergency ration (+30 energy), clean water (+15 energy, +5 HP), flashlight (larger light radius), comm array part, comm unit (unlocks Iyer's broadcast in OMEGA), hazard scanner, life jacket, climbing rope, safety helmet, repair kit, navigation module, navigator, signal flare, keycard.
+**Items (16).** Field manual, medkit (+35 HP), emergency ration (+30 energy), clean water (+50 hydration, +15 energy, +5 HP), flashlight (larger light radius, can be switched off), comm array part, comm unit (unlocks Iyer's broadcast in OMEGA), hazard scanner, life jacket, climbing rope, safety helmet, repair kit, navigation module, navigator, signal flare (full vision for 25 s, or kept for the decisions that need one), keycard.
 
 **Failure.** Death or drowning opens "You did not survive" with **Retry from checkpoint** (the mission restarts with the state it had at mission start) or **Return to base**.
 

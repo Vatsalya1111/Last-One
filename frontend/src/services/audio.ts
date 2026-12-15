@@ -5,6 +5,13 @@
 import { useSettings } from '../store/settingsStore';
 
 type Sfx =
+  | 'step'
+  | 'jump'
+  | 'land'
+  | 'splash'
+  | 'thunder'
+  | 'rubble'
+  | 'glass'
   | 'click'
   | 'pickup'
   | 'damage'
@@ -105,6 +112,24 @@ export function sfx(name: Sfx) {
       return tone(900, 0.05, 'square', 0.05);
     case 'type':
       return tone(1400 + Math.random() * 300, 0.02, 'square', 0.015);
+    case 'step':
+      return noiseBurst(0.07 + Math.random() * 0.03, 0.09 + Math.random() * 0.04, 420 + Math.random() * 260);
+    case 'jump':
+      return noiseBurst(0.14, 0.1, 900);
+    case 'land':
+      return noiseBurst(0.2, 0.3, 260);
+    case 'splash':
+      return noiseBurst(0.22, 0.12 + Math.random() * 0.06, 1500 + Math.random() * 600);
+    case 'thunder':
+      noiseBurst(0.5, 0.35, 420);
+      noiseBurst(3.2, 0.55, 110);
+      return noiseBurst(1.8, 0.3, 190);
+    case 'rubble':
+      noiseBurst(0.18, 0.4, 900);
+      return noiseBurst(0.7, 0.45, 210);
+    case 'glass':
+      [2300, 3100, 3900, 5200, 2700].forEach((f, i) => tone(f * (0.9 + Math.random() * 0.2), 0.16 + Math.random() * 0.2, 'triangle', 0.05, undefined, i * 0.045));
+      return noiseBurst(0.35, 0.3, 6500);
     case 'pickup':
       tone(660, 0.08, 'triangle', 0.15);
       return tone(990, 0.12, 'triangle', 0.15, undefined, 0.07);
@@ -209,4 +234,32 @@ export function setAmbient(kind: 'wind' | 'rain' | 'hum' | 'storm' | 'space' | '
       }, 1200);
     },
   };
+}
+
+let river: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+/** Rushing water, 0 to 1 for how close it is. Null stops it. */
+export function setRiver(level: number | null) {
+  if (level === null) {
+    river?.src.stop();
+    river?.gain.disconnect();
+    river = null;
+    return;
+  }
+  if (!river) {
+    const c = ensure();
+    if (!c || !sfxBus) return;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c, 4);
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 520;
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    src.connect(f).connect(gain).connect(sfxBus);
+    src.start();
+    river = { src, gain };
+  }
+  river.gain.gain.setTargetAtTime(level * 0.3, river.gain.context.currentTime, 0.4);
 }

@@ -77,7 +77,7 @@ def build_system_prompt(body: ChatIn) -> str:
         "Current game state:",
         f"- chapter: {ctx.chapter}; scenario: {ctx.scenario or 'none'}; phase: {ctx.phase or 'n/a'}",
         f"- mission: {ctx.mission or 'none'}",
-        f"- survivor health {ctx.health}/100, energy {ctx.energy}/100, hazard level {ctx.hazard_level}/100",
+        f"- survivor health {ctx.health}/100, energy {ctx.energy}/100, hydration {ctx.hydration}/100, hazard level {ctx.hazard_level}/100",
         f"- inventory: {', '.join(ctx.inventory) or 'empty'}",
         f"- recent decisions: {'; '.join(ctx.recent_decisions[-5:]) or 'none'}",
         f"- logs the survivor has discovered: {'; '.join(ctx.discoveries[-8:]) or 'none'}",

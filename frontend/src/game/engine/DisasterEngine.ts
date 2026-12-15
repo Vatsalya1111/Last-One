@@ -6,6 +6,7 @@
  * React overlays read `useRuntime` for HUD/modals and call `choose()` etc.
  * Persistent consequences go through `useGame.applyEffects`.
  */
+import { stepStamina } from './stamina';
 import type { ActionDef, Condition, Decision, Effects, MapObject, Outcome, Rect, ScenarioConfig } from './types';
 import { useRuntime } from './runtimeStore';
 import { useGame, type ProgressState } from '../../store/gameStore';
@@ -15,10 +16,27 @@ import { sfx } from '../../services/audio';
 import { speak } from '../../services/voice';
 import { toast } from '../../store/uiStore';
 import { logCompletion, logDecision } from '../../services/saveService';
-import type { ItemId } from '../../features/inventory/items';
+import { CARRY_CAPACITY, ITEMS, carryWeight, type ItemId } from '../../features/inventory/items';
 
-type EngineEvent = 'world' | 'teleport' | 'shake' | 'complete' | 'fail';
+type EngineEvent = 'world' | 'teleport' | 'shake' | 'cover' | 'complete' | 'fail';
 type Listener = (payload?: unknown) => void;
+
+/** Differences a renderer may need. The 2D scene uses none; the 3D world walks slower and has real water depth. */
+export interface WorldRules {
+  /** Hazard gained per second, instead of the scenario's own rate. */
+  rate?: number;
+  timePenalty?: number;
+  /** Energy lost per second in water. */
+  drain?: number;
+  /** Depth of the hazard at the player, in metres. Replaces the map-distance estimate and the high-ground list. */
+  depth?: () => number;
+  /** Depth that starts to hurt, in the unit `depth` returns (map pixels by default). */
+  deep?: number;
+  /** Is the player under cover? Replaces standing near a cover spot. */
+  cover?: () => boolean;
+  /** Timed events wait this many times longer. */
+  clock?: number;
+}
 
 const inRect = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
@@ -42,15 +60,28 @@ export class DisasterEngine {
   private hudTimer = 0;
   private goodThisRun = 0;
   private discoveriesAtStart: number;
-  private lastPlayer = { x: 0, y: 0 };
+  /** Last known player position and facing (radians, 0 = east, clockwise on screen). Read by the minimap and compass. */
+  player: { x: number; y: number };
+  heading = 0;
+  stamina = 100;
+  /** Out of breath: no sprinting until stamina recovers to 25. */
+  exhausted = false;
+  lightOn = true;
+  private flareUntil = 0;
+  private pendingHydration = 0;
   /** True while the player stands in a cover spot (earthquake). */
   inCover = false;
 
-  constructor(cfg: ScenarioConfig) {
+  private readonly world: WorldRules;
+
+  constructor(cfg: ScenarioConfig, world: WorldRules = {}) {
     this.cfg = cfg;
+    this.world = world;
+    this.player = { ...cfg.spawn };
     const g = useGame.getState();
     if (g.progress.health < 30) g.applyEffects({ health: 30 - g.progress.health }, { silent: true });
     if (g.progress.energy < 30) g.applyEffects({ energy: 30 - g.progress.energy }, { silent: true });
+    if (g.progress.hydration < 30) g.applyEffects({ hydration: 30 - g.progress.hydration }, { silent: true });
     this.checkpoint = structuredClone(useGame.getState().progress);
     this.discoveriesAtStart = this.checkpoint.discoveries.length;
     this.seenFlags = new Set(this.checkpoint.flags);
@@ -66,6 +97,11 @@ export class DisasterEngine {
       inHazard: false,
       elapsed: 0,
       prompt: null,
+      stamina: 100,
+      exhausted: false,
+      inCover: false,
+      lightOn: true,
+      explored: this.explored(),
       modal: null,
       subtitle: null,
     });
@@ -74,6 +110,9 @@ export class DisasterEngine {
   // ---------------------------------------------------------------- events
   on(evt: EngineEvent, fn: Listener) {
     this.listeners.set(evt, [...(this.listeners.get(evt) ?? []), fn]);
+    return () => {
+      this.listeners.set(evt, (this.listeners.get(evt) ?? []).filter((x) => x !== fn));
+    };
   }
   private emit(evt: EngineEvent, payload?: unknown) {
     this.listeners.get(evt)?.forEach((fn) => fn(payload));
@@ -116,6 +155,68 @@ export class DisasterEngine {
     return true;
   }
 
+  get encumbered() {
+    return carryWeight(useGame.getState().progress.inventory) > CARRY_CAPACITY;
+  }
+
+  get canSprint() {
+    return !this.exhausted && this.stamina > 0 && !this.encumbered;
+  }
+
+  /** How far the player sees in fog: a burning flare beats the flashlight, which beats nothing. */
+  get vision(): 'dark' | 'light' | 'flare' {
+    if (this.t < this.flareUntil) return 'flare';
+    return this.lightOn && this.has('flashlight') ? 'light' : 'dark';
+  }
+
+  private decided(id: string) {
+    return useGame.getState().progress.flags.includes(`decided:${this.cfg.id}:${id}`);
+  }
+
+  explored() {
+    const decisions = Object.keys(this.cfg.decisions);
+    const logs = Object.values(this.cfg.logs);
+    const found = useGame.getState().progress.discoveries;
+    return {
+      done: decisions.filter((d) => this.decided(d)).length + logs.filter((l) => found.includes(l.id)).length,
+      total: decisions.length + logs.length,
+    };
+  }
+
+  /** What the compass points at: the mission goal once it is reachable, otherwise the nearest open decision. */
+  waypoint(): MapObject | null {
+    const active = this.cfg.objects.filter((o) => this.objectActive(o));
+    const goal = active.find((o) => o.kind === 'goal' && this.check(o.requires));
+    if (goal) return goal;
+    const { x, y } = this.player;
+    return (
+      active
+        .filter((o) => o.kind === 'decision' && !this.decided(o.decisionId!))
+        .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null
+    );
+  }
+
+  /** Use an item during a mission. Returns true if it did something. */
+  useItem(id: ItemId): boolean {
+    if (this.finished || !this.has(id)) return false;
+    if (id === 'flashlight') {
+      this.lightOn = !this.lightOn;
+      useRuntime.getState().set({ lightOn: this.lightOn });
+      sfx('click');
+      return true;
+    }
+    if (id === 'flare') {
+      if (this.vision === 'flare') return false;
+      this.flareUntil = this.t + 25;
+      useGame.getState().applyEffects({ removeItems: ['flare'] }, { silent: true });
+      toast(pNow({ en: 'Flare lit: 25 seconds of light', hi: 'फ़्लेयर जला: 25 सेकंड की रोशनी' }), 'good');
+      sfx('whoosh');
+      return true;
+    }
+    if (ITEMS[id].use) return useGame.getState().useItem(id);
+    return false;
+  }
+
   /** Surface line of flood water / front of the mud flow, in world y. */
   hazardY(): number | null {
     const h = this.cfg.hazard;
@@ -129,6 +230,7 @@ export class DisasterEngine {
 
   /** Is the player caught by the moving hazard (deep water / mud)? Returns depth in px or 0. */
   hazardDepth(x: number, y: number) {
+    if (this.world.depth) return this.world.depth();
     const hy = this.hazardY();
     if (hy === null || this.onHighGround(x, y)) return 0;
     const area = this.cfg.hazard.area;
@@ -138,16 +240,19 @@ export class DisasterEngine {
   }
 
   // ----------------------------------------------------------------- tick
-  update(dt: number, px: number, py: number, moving = false) {
+  update(dt: number, px: number, py: number, moving = false, sprinting = false) {
     if (this.finished) return;
-    this.lastPlayer = { x: px, y: py };
+    const dx = px - this.player.x;
+    const dy = py - this.player.y;
+    if (moving && Math.hypot(dx, dy) > 0.2) this.heading = Math.atan2(dy, dx);
+    this.player = { x: px, y: py };
     const rt = useRuntime.getState();
     if (rt.modal) return; // world frozen while a dialog is open
     this.t += dt;
 
     // Hazard progression
     if (this.hazardActive) {
-      this.hazard = Math.min(100, this.hazard + this.cfg.hazard.rate * dt);
+      this.hazard = Math.min(100, this.hazard + (this.world.rate ?? this.cfg.hazard.rate) * dt);
     }
     if (this.shaking) this.stability = Math.max(5, this.stability - dt * 1.6);
 
@@ -155,18 +260,24 @@ export class DisasterEngine {
     const g = useGame.getState();
     const depth = this.hazardDepth(px, py);
     let inHazard = false;
+    let wading = false;
     if (depth > 0) {
       inHazard = true;
-      this.pendingEnergy -= 4 * dt;
-      if (depth > 40) {
+      this.pendingEnergy -= (this.world.drain ?? 4) * dt;
+      // With real depths the HUD can tell wading from drowning.
+      wading = !!this.world.depth;
+      if (depth > (this.world.deep ?? 40)) {
+        wading = false;
         let dps = this.cfg.hazard.dps ?? 8;
         if (this.cfg.hazard.kind === 'flood' && this.has('life_jacket')) dps /= 2;
         this.pendingDamage += dps * dt;
       }
     }
-    for (const z of this.cfg.dangerZones) {
+    // Someone holding on under a table is protected from falling glass and shelves, and couldn't walk away from them.
+    for (const z of this.holding ? [] : this.cfg.dangerZones) {
       if (this.check(z.activeWhen) && inRect(px, py, z)) {
         inHazard = true;
+        wading = false;
         this.pendingDamage += z.dps * dt;
       }
     }
@@ -174,10 +285,18 @@ export class DisasterEngine {
     if (moving) this.pendingEnergy -= 0.3 * dt;
     else if (!inHazard && g.progress.energy < 60) this.pendingEnergy += 0.4 * dt;
 
+    // Thirst: slow at rest, faster on the move. Empty hurts.
+    this.pendingHydration -= (0.05 + (moving ? 0.05 : 0) + (sprinting ? 0.15 : 0)) * dt;
+    if (g.progress.hydration <= 0) this.pendingDamage += 1 * dt;
+
+    // Stamina: about 5 seconds of sprinting, recovering more slowly when dehydrated.
+    if (sprinting) this.pendingEnergy -= 0.5 * dt;
+    ({ stamina: this.stamina, exhausted: this.exhausted } = stepStamina(this, dt, sprinting, g.progress.hydration < 20));
+
     // Cover (earthquake): holding on under cover, or standing at a cover spot
-    this.inCover = this.holding || this.cfg.objects.some(
+    this.inCover = this.holding || (this.world.cover ? this.world.cover() : this.cfg.objects.some(
       (o) => o.kind === 'cover' && this.objectActive(o) && Math.hypot(o.x - px, o.y - py) < (o.radius ?? 46),
-    );
+    ));
 
     // Goals that complete by walking into them
     for (const o of this.cfg.objects) {
@@ -201,7 +320,7 @@ export class DisasterEngine {
         this.fail({ en: 'Your injuries were too severe.', hi: 'आपकी चोटें बहुत गंभीर थीं।' });
         return;
       }
-      if (this.hazard >= 100 && this.hazardDepth(px, py) > 0) {
+      if (this.hazard >= 100 && this.hazardDepth(px, py) > (this.world.deep ?? 0)) {
         this.fail(
           this.cfg.hazard.kind === 'flood'
             ? { en: 'The flood peaked before you reached safety.', hi: 'सुरक्षित स्थान तक पहुँचने से पहले बाढ़ चरम पर पहुँच गई।' }
@@ -220,9 +339,13 @@ export class DisasterEngine {
         hazardActive: this.hazardActive,
         stability: this.stability,
         shaking: this.shaking,
-        inHazard,
+        inHazard: inHazard && !wading,
         elapsed: this.t,
         phase: this.phase,
+        stamina: this.stamina,
+        exhausted: this.exhausted,
+        inCover: this.inCover,
+        explored: this.explored(),
       });
     }
   }
@@ -230,8 +353,10 @@ export class DisasterEngine {
   private flushDamage() {
     const dmg = Math.round(this.pendingDamage);
     const en = Math.round(this.pendingEnergy);
-    if (dmg !== 0 || en !== 0) {
-      useGame.getState().applyEffects({ health: -dmg, energy: en }, { silent: true });
+    const water = Math.round(this.pendingHydration);
+    if (dmg !== 0 || en !== 0 || water !== 0) {
+      useGame.getState().applyEffects({ health: -dmg, energy: en, hydration: water }, { silent: true });
+      this.pendingHydration -= water;
       if (dmg) {
         this.pendingDamage -= dmg;
       }
@@ -241,7 +366,7 @@ export class DisasterEngine {
 
   /** Called by the scene when a falling rock lands near the player. */
   debrisImpact(x: number, y: number) {
-    const { x: px, y: py } = this.lastPlayer;
+    const { x: px, y: py } = this.player;
     if (Math.hypot(px - x, py - y) > 38 || this.inCover || this.finished) return false;
     let dmg = this.cfg.hazard.debrisDamage ?? 12;
     if (this.has('helmet')) dmg = Math.round(dmg / 2);
@@ -261,7 +386,7 @@ export class DisasterEngine {
       let hit = false;
       switch (ev.trigger.type) {
         case 'time':
-          hit = this.t >= ev.trigger.at;
+          hit = this.t >= ev.trigger.at * (this.world.clock ?? 1);
           break;
         case 'zone':
           hit = inRect(px, py, ev.trigger.rect);
@@ -376,6 +501,7 @@ export class DisasterEngine {
       case 'sign':
       case 'cover':
         if (o.effects) game.applyEffects(o.effects);
+        if (o.kind === 'cover') this.emit('cover', o);
         if (o.text) useRuntime.getState().set({ modal: { type: 'sign', title: o.label, text: o.text } });
         break;
     }
@@ -466,7 +592,7 @@ export class DisasterEngine {
       { label: 'health', value: Math.round(p.health * r.healthWeight) },
       { label: 'good', value: this.goodThisRun * r.goodBonus },
       { label: 'logs', value: disc * r.discoveryBonus },
-      { label: 'time', value: -Math.round(this.t * r.timePenalty) },
+      { label: 'time', value: -Math.round(this.t * (this.world.timePenalty ?? r.timePenalty)) },
     ];
     const score = Math.max(50, breakdown.reduce((s, b) => s + b.value, 0));
     g.applyEffects(r.completion);

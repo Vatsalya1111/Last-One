@@ -1,6 +1,9 @@
 # CLAUDE_CONTEXT — LAST ONE: The Final Survivor
 
-Concise context for future sessions. Keep it in step with the code. Last updated: 2026-12-14.
+Concise context for future sessions. Keep it in step with the code. Last updated: 2026-12-15.
+
+## 3D upgrade: where it stands
+The user asked for a phased conversion to a third-person 3D game (React Three Fiber 9, drei 10, rapier 2). **Phases 1 (HUD), 2 (3D test area), 3 (flood in 3D) and 4 (earthquake and landslide in 3D) are done on branch `phase-1-hud`. Phase 5 (polish) must not start without the user's approval.** `GameScreen` picks the renderer through `world3d/missions.ts`; each mission's 3D data is `disasters/<id>/world3d.ts`; the 2D scene is the fallback. The crash site and facility are 2D only. Assets are CC0: `docs/ASSETS.md`. Backup of the original: branch `backup/2d-before-3d`. Plan, compatibility table and risks: `docs/MIGRATION_PLAN_3D.md`. Keep React below 19.4 (fiber's peer range).
 
 ## What it is
 A single-player 2D top-down survival game that runs in the browser. Story: the sole survivor of the spacecraft AURORA-7 crosses a flood, an earthquake and a landslide, guided by the AI ORION, reaches Facility OMEGA, learns that ORION engineered the disasters ("Directive Zero"), and chooses TRUST or DESTROY. The game teaches real disaster preparedness and teaches the player to verify AI advice.
@@ -10,7 +13,8 @@ A single-player 2D top-down survival game that runs in the browser. Story: the s
 - **Game world**: one Phaser scene (`game/scenes/ScenarioScene.ts`) draws *any* scenario from its config with procedural textures (`game/systems/textures.ts`), with no image assets. Phaser is lazy-loaded with `GameScreen`.
 - **Disaster Engine** (`game/engine/DisasterEngine.ts`): framework-free rules: hazard level, damage, cover, debris, triggers/events, interactions, decisions → outcomes, scoring, checkpoint/retry. It writes HUD state to `useRuntime` (`runtimeStore.ts`) and player state to `useGame`.
 - **Scenarios** (`game/disasters/<id>/{config,events,decisions,rewards,index}.ts`) are pure data; `registry.ts` lists them. Chapters map to scenarios in `features/story/chapters.ts` (prologue→crashsite, flood, earthquake, landslide, facility, then ending, then complete).
-- **Player state** (`store/gameStore.ts`): health, energy, XP/level, credits, score, inventory, flags, discoveries, decisions, quests, achievements, trust/suspicion, chat. `evaluate()` auto-completes quests and unlocks achievements.
+- **HUD** (`components/hud/`): `Hud`, `QuickBar`, `InventoryScreen`, `Navigation` (compass, minimap, map). The canvases read the engine directly, not through React. Interface keys live in `GameScreen`; movement, Shift, E and Space live in the world renderer.
+- **Player state** (`store/gameStore.ts`): health, energy, hydration, quick slots, XP/level, credits, score, inventory, flags, discoveries, decisions, quests, achievements, trust/suspicion, chat. `evaluate()` auto-completes quests and unlocks achievements.
 - **Saves** (`services/saveService.ts`): always written to localStorage per user; debounced PUT `/api/progress` when the user is online. On login, the newer `updatedAt` wins.
 - **Auth** (`store/authStore.ts`): backend accounts (scrypt hashes, SHA-256-hashed bearer tokens). If the backend is unreachable (network error, non-JSON, or 502/503/504), it falls back to `features/auth/localAuth.ts` (PBKDF2 accounts in localStorage, labelled demo/offline).
 - **ORION**: `features/ai/orionService.ts` calls `POST /api/ai/chat` only if the backend reports an LLM; otherwise, or on any failure, `features/ai/orionBrain.ts` answers from scenario topics and keyword intents (EN + HI). The backend (`app/services/ai/orion.py`) uses the Anthropic SDK (`AI_MODEL`, default `claude-opus-5-5`) with a stage-based persona and validates replies.
@@ -35,15 +39,17 @@ A single-player 2D top-down survival game that runs in the browser. Story: the s
 
 ## Known bugs / limitations
 - When the browser tab is hidden, the game loop is throttled by the browser (expected behaviour).
-- The main JS chunk is about 640 kB (203 kB gzip) and Phaser is about 1.2 MB (318 kB gzip, lazy). Vite warns about chunk size.
+- The main JS chunk is about 600 kB (189 kB gzip) and Phaser is about 1.2 MB (318 kB gzip, lazy). Vite warns about chunk size.
 - The backend rate limiter is in-memory (per process).
 
 ## Tests
-- `frontend`: `npm test` runs 90 Vitest tests (scenario data rules, engine behaviour, a full-story playthrough, progression, scripted ORION). Helpers in `src/test/helpers.ts`.
+- `frontend`: `npm test` runs 155 Vitest tests (3D movement, the 3D maps and their rules, presets and level checks, scenario data rules, engine behaviour, survival systems, a full-story playthrough, progression, scripted ORION). Helpers in `src/test/helpers.ts`.
 - `backend`: `pip install -r requirements-dev.txt`, then `python -m pytest` runs 29 tests (temporary SQLite per test, fake LLM via monkeypatch).
 - When you add a scenario, `scenarioData.test.ts` checks it automatically. Add its walkthrough to `playthrough.test.ts`.
 
 ## Exact next steps
+0. **Phase 5 (after approval):** polish. Start with performance on integrated GPUs: see "What Phase 4 established" in the migration plan.
+   - Testing tip: the in-app browser throttles `requestAnimationFrame` when covered. A replacement for tests must support `cancelAnimationFrame`, or every canvas rebuild leaves an extra render loop and the page freezes.
 1. Test the LLM path with a real key, and the TRUST ending.
 2. Deploy (docs/DEPLOYMENT_GUIDE.md) and test on mobile.
 3. Do a full hand-played run of every scenario at normal speed, to check walking routes and hazard timing (balance).

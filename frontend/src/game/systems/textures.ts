@@ -238,4 +238,4 @@ export function rng(seed: number) {
   };
 }
 
-export const OUTFIT_COLORS = [0x2563eb, 0x4d7c0f, 0xea580c, 0xe5e7eb];
+export const OUTFIT_COLORS = [0x3f5f80, 0x5b673f, 0xb5582c, 0xc7c5bb];

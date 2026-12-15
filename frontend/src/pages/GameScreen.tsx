@@ -1,124 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Cpu, Pause, Backpack, Waves, Mountain, Activity, AlertTriangle, Loader2, Play, Home, Settings as SettingsIcon } from 'lucide-react';
+import { Backpack, Loader2, Map as MapIcon, Play, Home, Settings as SettingsIcon } from 'lucide-react';
 import type Phaser from 'phaser';
 import { DisasterEngine } from '../game/engine/DisasterEngine';
 import { useRuntime } from '../game/engine/runtimeStore';
 import { getScenario } from '../game/disasters/registry';
+import { spawnPoint, worldFor, worldRules } from '../game/world3d/missions';
+import type { World3DSpec } from '../game/world3d/spec';
+import { releaseKeys, releasePointer, resetWorld, useWorld } from '../game/world3d/state';
+import { useControls } from '../game/world3d/useControls';
+import { WorldGuard } from '../components/WorldGuard';
 import { useGame } from '../store/gameStore';
 import { useUI } from '../store/uiStore';
 import { useSettings } from '../store/settingsStore';
 import { useT } from '../locales/i18n';
 import { CHAPTER_MAP } from '../features/story/chapters';
-import { Avatar, StatBar } from '../components/ui';
-import { InventoryGrid, SettingsPanel } from '../components/panels';
+import { SettingsPanel } from '../components/panels';
+import Hud from '../components/hud/Hud';
+import InventoryScreen from '../components/hud/InventoryScreen';
+import { MapOverlay } from '../components/hud/Navigation';
+import { activateSelectedSlot, selectSlot } from '../components/hud/QuickBar';
 import OrionChat from '../components/OrionChat';
 import { DecisionModal, OutcomeModal, LogModal, SignModal, CompleteModal, FailModal } from '../components/GameModals';
 import { setAmbient } from '../services/audio';
 import { flushSave } from '../services/saveService';
 import { stopSpeaking } from '../services/voice';
 
-function Hud({ onChat, onPause }: { onChat: () => void; onPause: () => void }) {
-  const { t, p } = useT();
-  const rt = useRuntime();
-  const progress = useGame((s) => s.progress);
-  const character = useGame((s) => s.character);
-  const subtitlesOn = useSettings((s) => s.subtitles);
-  const cfg = rt.scenario!;
-  const kind = cfg.hazard.kind;
-  const hazardLabel = kind === 'flood' ? t('game.hazard') : kind === 'landslide' ? t('game.hazard') : t('game.stability');
-  const mm = Math.floor(rt.elapsed / 60);
-  const ss = Math.floor(rt.elapsed % 60).toString().padStart(2, '0');
-
-  return (
-    <div className="pointer-events-none absolute inset-0 z-20 p-3 md:p-4">
-      {/* Top-left: mission */}
-      <div className="glass pointer-events-auto max-w-[min(420px,60vw)] rounded-lg p-3">
-        <p className="text-[0.6rem] tracking-[0.3em] text-cyan">{p(cfg.mission)}</p>
-        <p className="mt-1 text-sm leading-snug">
-          <span className="text-mute">{t('game.objective')}: </span>
-          {p(rt.objective ?? cfg.objective)}
-        </p>
-      </div>
-
-      {/* Top-right: hazard + buttons */}
-      <div className="absolute top-3 right-3 flex flex-col items-end gap-2 md:top-4 md:right-4">
-        <div className="pointer-events-auto flex gap-2">
-          <button className="btn !px-2.5 !py-2" onClick={onChat} title="Tab" aria-label={t('ai.title')}>
-            <Cpu size={16} /> <span className="hidden md:inline">ORION</span>
-          </button>
-          <button className="btn !px-2.5 !py-2" onClick={onPause} title="Esc" aria-label={t('game.pause')}>
-            <Pause size={16} />
-          </button>
-        </div>
-        {kind !== 'none' && kind !== 'lockdown' && (
-          <div className={`glass w-52 rounded-lg p-3 ${rt.hazard > 70 && rt.hazardActive ? 'glass-danger' : ''}`}>
-            <div className="mb-1 flex items-center gap-1.5 text-xs text-mute">
-              {kind === 'flood' ? <Waves size={13} /> : kind === 'landslide' ? <Mountain size={13} /> : <Activity size={13} />}
-              <span>{hazardLabel}</span>
-              <span className="ml-auto font-display text-[0.65rem]">
-                {mm}:{ss}
-              </span>
-            </div>
-            {kind === 'quake' ? (
-              <StatBar label="" value={rt.stability} color={rt.stability < 40 ? '#f97316' : '#22d3ee'} danger={rt.shaking} compact />
-            ) : (
-              <StatBar label="" value={rt.hazard} color={kind === 'flood' ? '#38bdf8' : '#a16207'} danger={rt.hazard > 70} compact />
-            )}
-            {rt.shaking && <p className="mt-1 animate-pulse text-xs font-bold text-danger">⚠ {t('game.hazard')}</p>}
-          </div>
-        )}
-      </div>
-
-      {/* Warning banner */}
-      <AnimatePresence>
-        {rt.warning && (
-          <motion.div
-            className="absolute top-24 left-1/2 -translate-x-1/2 rounded-md border border-danger bg-danger/20 px-5 py-2 font-display text-sm tracking-[0.2em] text-orange-100 shadow-[0_0_30px_rgba(249,115,22,0.4)] md:top-6"
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ opacity: 0 }}
-            role="alert"
-          >
-            <AlertTriangle size={14} className="mr-2 inline" />
-            {p(rt.warning)}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Bottom-left: vitals */}
-      <div className="glass pointer-events-auto absolute bottom-3 left-3 flex w-64 items-center gap-3 rounded-lg p-3 md:bottom-4 md:left-4">
-        <div className="shrink-0 rounded-lg ring-1 ring-cyan/40">
-          <Avatar {...character} size={48} />
-        </div>
-        <div className="flex-1 space-y-1.5">
-          <StatBar label={t('dash.health')} value={progress.health} color="#ef4444" danger={progress.health < 30} />
-          <StatBar label={t('dash.energy')} value={progress.energy} color="#facc15" danger={progress.energy < 20} />
-        </div>
-      </div>
-
-      {/* Subtitles */}
-      <AnimatePresence>
-        {rt.subtitle && subtitlesOn && (
-          <motion.div
-            key={rt.subtitle.text}
-            className="absolute bottom-28 left-1/2 w-[min(640px,90vw)] -translate-x-1/2 rounded-md bg-black/75 px-4 py-2 text-center xl:bottom-6"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            <span className={`mr-2 font-display text-xs tracking-[0.3em] ${rt.subtitle.tone === 'warn' ? 'text-danger' : rt.subtitle.tone === 'cold' ? 'text-red-400' : 'text-cyan'}`}>ORION</span>
-            <span className="text-slate-100">{rt.subtitle.text}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {rt.inHazard && <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_rgba(239,68,68,0.45)]" />}
-
-      <p className="absolute right-4 bottom-4 hidden text-[0.65rem] text-white/40 lg:block">{t('game.controls')}</p>
-    </div>
-  );
-}
+// 3D code stays out of the download for missions played in 2D.
+const MissionWorld = lazy(() => import('../game/world3d/MissionWorld'));
+const WorldLoading = lazy(() => import('../components/WorldLoading'));
 
 export default function GameScreen() {
   const { t } = useT();
@@ -131,10 +41,17 @@ export default function GameScreen() {
   const [engine, setEngine] = useState<DisasterEngine | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatWide, setChatWide] = useState(false);
-  const [pauseTab, setPauseTab] = useState<'menu' | 'inventory' | 'settings'>('menu');
+  const [pauseTab, setPauseTab] = useState<'menu' | 'settings'>('menu');
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Set when this mission runs in 3D; null means the 2D scene. */
+  const [spec, setSpec] = useState<World3DSpec | null>(null);
+  /** Counts engines, so a 3D world is always mounted fresh for its own engine. */
+  const [session, setSession] = useState(0);
+  const [no3d, setNo3d] = useState(false);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const worldReady = useWorld((s) => s.ready);
 
   // The scenario is pinned when the screen opens and only advances when the player presses
   // "Continue" — completing a scenario moves the story chapter forward immediately, and the
@@ -145,15 +62,28 @@ export default function GameScreen() {
     if (!scenarioId) go(chapter === 'ending' ? 'ending' : 'dashboard');
   }, [scenarioId, chapter, go]);
 
-  // Boot engine + Phaser for the current scenario. Re-runs on retry / next chapter.
+  // Boot the engine and a renderer for the current scenario. Re-runs on retry / next chapter.
   useEffect(() => {
     if (!scenarioId) return;
     let cancelled = false;
+    let resizer: ResizeObserver | null = null;
     const cfg = getScenario(scenarioId);
-    const eng = new DisasterEngine(cfg);
+    const world = no3d ? null : worldFor(scenarioId, useSettings.getState().world3d);
+    const eng: DisasterEngine = new DisasterEngine(cfg, world ? worldRules(world, () => eng.hazard) : {});
     setEngine(eng);
-    setLoading(true);
+    setSpec(world);
+    setSession((n) => n + 1);
+    setLoading(!world);
     setAmbient(cfg.theme.ambient);
+    const leave = () => {
+      stopSpeaking();
+      useRuntime.getState().set({ scenario: null, modal: null, subtitle: null, warning: null, prompt: null });
+    };
+    if (world) {
+      resetWorld(spawnPoint(world, cfg.spawn), world.yaw);
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__lastone = { engine: eng, useGame, useRuntime };
+      return leave;
+    }
     (async () => {
       const [{ default: PhaserLib }, { ScenarioScene }] = await Promise.all([import('phaser'), import('../game/scenes/ScenarioScene')]);
       if (cancelled || !hostRef.current) return;
@@ -170,20 +100,26 @@ export default function GameScreen() {
       });
       game.scene.add('scenario', ScenarioScene, true, { engine: eng });
       gameRef.current = game;
+      // Phaser can miss size changes (device rotation, split view), leaving the player off-screen.
+      resizer = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (width && height && game.isBooted) game.scale.resize(width, height);
+      });
+      resizer.observe(hostRef.current);
       // Dev-only hook for automated play-testing; stripped from production builds.
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__lastone = { engine: eng, game, useGame, useRuntime };
       setLoading(false);
     })();
     return () => {
       cancelled = true;
+      resizer?.disconnect();
       gameRef.current?.destroy(true);
       gameRef.current = null;
-      stopSpeaking();
-      useRuntime.getState().set({ scenario: null, modal: null, subtitle: null, warning: null, prompt: null });
+      leave();
     };
     // graphics intentionally excluded: changing quality applies on next scenario load
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenarioId, runId]);
+  }, [scenarioId, runId, no3d]);
 
   const togglePause = useCallback(() => {
     const m = useRuntime.getState().modal;
@@ -194,27 +130,60 @@ export default function GameScreen() {
     }
   }, []);
 
+  // ---- 3D: mouse and movement keys, held while any panel is open
+  useControls(areaRef, togglePause, false, !!spec);
+  useEffect(() => {
+    if (spec) useWorld.setState({ paused: modal !== null });
+  }, [spec, modal]);
+  // Talking to ORION needs the mouse, but the flood doesn't wait.
+  useEffect(() => {
+    if (!spec || !chatOpen) return;
+    releaseKeys();
+    releasePointer();
+  }, [spec, chatOpen]);
+  // Changing the graphics preset rebuilds the 3D canvas in place; the mission carries on.
+  const worldKey = `${session}-${graphics}`;
+  useEffect(() => () => useWorld.setState({ ready: false }), [worldKey]);
+
+  const openOverlay = (type: 'inventory' | 'map') => useRuntime.getState().set({ modal: { type } });
+  const closeOverlay = useCallback(() => useRuntime.getState().set({ modal: null }), []);
+
+  // Interface keys. Movement and E / Space belong to the world renderer.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const typing = (document.activeElement as HTMLElement | null)?.tagName === 'INPUT';
+      const typing = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName ?? '');
+      if (typing && e.key !== 'Tab' && e.key !== 'Escape') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const type = useRuntime.getState().modal?.type;
+
       if (e.key === 'Tab') {
+        // In menus Tab moves focus as usual; during play and decisions it toggles ORION.
+        if (!chatOpen && (type === 'pause' || type === 'inventory' || type === 'map')) return;
         e.preventDefault();
-        setChatOpen((o) => !o);
+        if (!e.repeat) setChatOpen((o) => !o);
         return;
       }
-      if (typing) return;
+      if (e.repeat) return;
       if (e.key === 'Escape') {
         if (chatOpen) setChatOpen(false);
-        else togglePause();
+        else if (type === 'map') closeOverlay();
+        // The inventory and the settings panel close themselves.
+        else if (type !== 'inventory' && !(type === 'pause' && pauseTab === 'settings')) togglePause();
+        return;
       }
-      if (e.key.toLowerCase() === 'i' && !useRuntime.getState().modal) {
-        setPauseTab('inventory');
-        useRuntime.getState().set({ modal: { type: 'pause' } });
-      }
+      // Physical keys, so the shortcuts also work with a Hindi keyboard layout.
+      if (e.code === 'KeyI') {
+        if (type === 'inventory') closeOverlay();
+        else if (!type) openOverlay('inventory');
+      } else if (e.code === 'KeyM') {
+        if (type === 'map') closeOverlay();
+        else if (!type) openOverlay('map');
+      } else if (!type && /^(Digit|Numpad)[1-5]$/.test(e.code)) selectSlot(Number(e.code.slice(-1)) - 1);
+      else if (!type && e.code === 'KeyF' && engine) activateSelectedSlot(engine);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [togglePause, chatOpen]);
+  }, [togglePause, closeOverlay, chatOpen, pauseTab, engine]);
 
   const toDashboard = async () => {
     await flushSave();
@@ -237,7 +206,40 @@ export default function GameScreen() {
 
   return (
     <div className="relative h-full overflow-hidden bg-ink">
-      <div ref={hostRef} className="absolute inset-0" />
+      <div ref={hostRef} className={`absolute inset-0 ${spec ? 'hidden' : ''}`} />
+      {spec && engine && (
+        <WorldGuard
+          key={session}
+          fallback={
+            <div role="alert" className="absolute inset-0 z-40 grid place-items-center bg-ink p-6 text-center">
+              <div className="max-w-md">
+                <p className="text-lg text-bone">{t('w3.missionFailed')}</p>
+                <button
+                  className="btn btn-primary mt-5"
+                  autoFocus
+                  onClick={() => {
+                    engine.restoreCheckpoint();
+                    setNo3d(true);
+                  }}
+                >
+                  {t('w3.play2d')}
+                </button>
+              </div>
+            </div>
+          }
+        >
+          <div ref={areaRef} className="absolute inset-0 touch-none select-none">
+            <Suspense fallback={null}>
+              <MissionWorld key={worldKey} engine={engine} spec={spec} graphics={graphics} />
+            </Suspense>
+          </div>
+          {!worldReady && (
+            <Suspense fallback={<div className="absolute inset-0 z-40 bg-ink" />}>
+              <WorldLoading />
+            </Suspense>
+          )}
+        </WorldGuard>
+      )}
       {loading && (
         <div className="absolute inset-0 z-40 grid place-items-center bg-ink">
           <Loader2 className="animate-spin text-cyan" size={36} />
@@ -245,8 +247,12 @@ export default function GameScreen() {
       )}
       {engine && hasScenario && (
         <Hud
+          key={runId}
+          engine={engine}
           onChat={() => setChatOpen((o) => !o)}
           onPause={togglePause}
+          onInventory={() => !modal && openOverlay('inventory')}
+          onMap={() => !modal && openOverlay('map')}
         />
       )}
 
@@ -273,40 +279,31 @@ export default function GameScreen() {
       )}
       {modal?.type === 'fail' && <FailModal reason={modal.reason} onRetry={retry} onHome={() => { engine?.restoreCheckpoint(); void toDashboard(); }} />}
 
+      {engine && modal?.type === 'inventory' && <InventoryScreen engine={engine} onClose={closeOverlay} />}
+      {engine && modal?.type === 'map' && <MapOverlay engine={engine} onClose={closeOverlay} />}
+
       {modal?.type === 'pause' && pauseTab !== 'settings' && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm">
-          <div className="glass hud-corner w-full max-w-2xl rounded-lg p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display tracking-[0.3em] text-cyan">{t('game.paused')}</h2>
-              <div className="flex gap-1">
-                {(['menu', 'inventory'] as const).map((tab) => (
-                  <button key={tab} onClick={() => setPauseTab(tab)} className={`rounded px-3 py-1 text-xs font-bold uppercase ${pauseTab === tab ? 'bg-cyan text-ink' : 'bg-black/40 text-mute'}`}>
-                    {tab === 'menu' ? t('game.pause') : t('inv.title')}
-                  </button>
-                ))}
-              </div>
+          <div className="w-full max-w-sm" role="dialog" aria-modal="true" aria-label={t('game.paused')}>
+            <h2 className="mb-5 font-display text-5xl font-bold text-bone">{t('game.paused')}</h2>
+            <div className="grid gap-2">
+              <button className="btn btn-primary !justify-start !py-3" onClick={togglePause} autoFocus>
+                <Play size={16} /> {t('game.resume')}
+              </button>
+              <button className="btn !justify-start !py-3" onClick={() => openOverlay('inventory')}>
+                <Backpack size={16} /> {t('inv.title')}
+              </button>
+              <button className="btn !justify-start !py-3" onClick={() => openOverlay('map')}>
+                <MapIcon size={16} /> {t('hud.map')}
+              </button>
+              <button className="btn !justify-start !py-3" onClick={() => setPauseTab('settings')}>
+                <SettingsIcon size={16} /> {t('set.title')}
+              </button>
+              <button className="btn !justify-start !py-3 text-left" onClick={() => { engine?.restoreCheckpoint(false); void toDashboard(); }}>
+                <Home size={16} className="shrink-0" /> {t('game.exitToMenu')}
+              </button>
             </div>
-            {pauseTab === 'menu' ? (
-              <div className="grid gap-2">
-                <button className="btn btn-primary !py-3" onClick={togglePause} autoFocus>
-                  <Play size={16} /> {t('game.resume')}
-                </button>
-                <button className="btn !py-3" onClick={() => setPauseTab('inventory')}>
-                  <Backpack size={16} /> {t('inv.title')}
-                </button>
-                <button className="btn !py-3" onClick={() => setPauseTab('settings')}>
-                  <SettingsIcon size={16} /> {t('set.title')}
-                </button>
-                <button className="btn !py-3" onClick={() => { engine?.restoreCheckpoint(false); void toDashboard(); }}>
-                  <Home size={16} /> {t('game.exitToMenu')}
-                </button>
-                <p className="mt-2 text-center text-xs text-mute">{t('game.controls')}</p>
-              </div>
-            ) : (
-              <div className="max-h-[60vh] overflow-y-auto">
-                <InventoryGrid />
-              </div>
-            )}
+            <p className="mt-5 text-sm leading-relaxed text-mute">{t(spec ? 'w3.controls' : 'game.controls')}</p>
           </div>
         </div>
       )}

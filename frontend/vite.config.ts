@@ -11,7 +11,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
-      output: { manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : undefined) },
+      output: { manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : /node_modules\/@dimforge/.test(id) ? 'rapier' : undefined) },
     },
   },
 });

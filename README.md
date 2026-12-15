@@ -54,17 +54,31 @@ cd backend
 | Action | Keyboard | Touch / mouse |
 |---|---|---|
 | Move | WASD or arrow keys | Tap / click where to go |
-| Interact | E or Space | Tap the glowing object |
+| Sprint | Hold Shift | (keyboard only) |
+| Interact | E or Space | Tap the glowing object or the prompt |
+| Select a quick slot | 1–5 | Click the slot |
+| Use the selected item | F | Use button above the slots |
+| Inventory | I | Backpack button |
+| Map | M | Click the minimap |
 | Talk to ORION | Tab | ORION button |
-| Inventory | I | Pause → Inventory |
 | Pause | Esc | Pause button |
 | Choose a decision option | 1–5 | Click the option |
+
+### Missions in 3D
+
+The flood, the earthquake and the landslide play in third-person 3D on computers with a mouse and WebGL 2. Click the world to capture the mouse. WASD moves, Shift sprints, Space jumps, C crouches, X switches between walking and running, E interacts, F uses the selected item, I opens the backpack, M the map, Tab ORION, Esc pauses. While the ground shakes, press E at a desk to get under it. On a laptop with integrated graphics, choose **Settings → Graphics → Low** or play in 2D: turn off **Settings → Missions in 3D** before starting the mission.
+
+### 3D test area
+
+Main menu → **3D test area** opens the prototype of the third-person version. WASD moves, the mouse turns the camera, the wheel zooms, Shift sprints, Space jumps, C crouches, X switches between walking and running, E searches crates, Esc pauses. It needs a keyboard and WebGL 2, and it doesn't change story progress.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md) | The living master document: story, features, architecture, setup, status, known bugs |
+| [docs/MIGRATION_PLAN_3D.md](docs/MIGRATION_PLAN_3D.md) | The phased plan for the third-person 3D version |
+| [docs/ASSETS.md](docs/ASSETS.md) | 3D asset sources, licences and build steps |
 | [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md) | Story, missions, decisions, progression, preparedness lessons |
 | [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) | How the code fits together |
 | [docs/DISASTER_ENGINE_GUIDE.md](docs/DISASTER_ENGINE_GUIDE.md) | How to add a new disaster scenario |
