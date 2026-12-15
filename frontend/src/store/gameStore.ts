@@ -58,7 +58,7 @@ export interface ProgressState {
   /** Hidden ORION relationship values (0..100). */
   trust: number;
   suspicion: number;
-  ending?: 'trust' | 'destroy';
+  ending?: 'trust' | 'destroy' | 'reprogram';
   counters: Record<string, number>;
   chat: ChatMessage[];
   updatedAt: number;
@@ -127,7 +127,7 @@ interface GameState {
   buyItem: (id: ItemId) => boolean;
   recordDecision: (d: DecisionRecord) => void;
   completeScenario: (id: string, score: number, report?: { rating: number; grade: Grade }) => void;
-  setEnding: (e: 'trust' | 'destroy') => void;
+  setEnding: (e: 'trust' | 'destroy' | 'reprogram') => void;
   bump: (counter: string, n?: number) => void;
   addChat: (m: ChatMessage) => void;
   clearChat: () => void;

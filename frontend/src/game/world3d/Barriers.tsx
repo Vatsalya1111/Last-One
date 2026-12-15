@@ -101,6 +101,44 @@ function Leaves({ closed, barrier }: { closed: boolean; barrier: Barrier }) {
   );
 }
 
+const heavy = new MeshStandardMaterial({ color: '#4a5154', roughness: 0.5, metalness: 0.6 });
+const stripe = new MeshStandardMaterial({ color: '#a8842f', roughness: 0.7 });
+
+/** A blast door across a corridor that runs along X: two thick leaves that grind into the walls. */
+function Blast({ closed, barrier }: { closed: boolean; barrier: Barrier }) {
+  const leaves = useRef<Group>(null);
+  const open = useRef(closed ? 0 : 1);
+  const [w, h, d] = barrier.box.size;
+  useEffect(() => {
+    if (!closed && open.current === 0) sfx('blastdoor');
+  }, [closed]);
+  useFrame((_, dt) => {
+    const to = closed ? 0 : 1;
+    open.current += Math.sign(to - open.current) * Math.min(Math.abs(to - open.current), dt / 2.6);
+    const k = open.current ** 2 * (3 - 2 * open.current);
+    leaves.current?.children.forEach((g, i) => (g.position.z = (i ? 1 : -1) * (d / 4 + k * (d / 2 - 0.12))));
+  });
+  return (
+    <group ref={leaves}>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0, 0, (side * d) / 4]}>
+          <mesh material={heavy} castShadow receiveShadow>
+            <boxGeometry args={[w, h, d / 2 - 0.02]} />
+          </mesh>
+          {[-0.32, 0.02, 0.34].map((y) => (
+            <mesh key={y} material={steel} position={[0, y * h, 0]}>
+              <boxGeometry args={[w + 0.1, 0.16, d / 2 - 0.1]} />
+            </mesh>
+          ))}
+          <mesh material={stripe} position={[0, -h / 2 + 0.3, (-side * d) / 4 + side * 0.2]}>
+            <boxGeometry args={[w + 0.04, 0.5, 0.3]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /** Something that blocks the way while its condition holds. */
 export function BarrierView({ engine, barrier }: { engine: DisasterEngine; barrier: Barrier }) {
   useWorldChanges(engine);
@@ -108,7 +146,7 @@ export function BarrierView({ engine, barrier }: { engine: DisasterEngine; barri
   const [w, h, d] = barrier.box.size;
   return (
     <group position={barrier.box.at}>
-      {barrier.kind === 'rubble' ? <Heap closed={closed} barrier={barrier} /> : <Leaves closed={closed} barrier={barrier} />}
+      {barrier.kind === 'rubble' ? <Heap closed={closed} barrier={barrier} /> : barrier.kind === 'blast' ? <Blast closed={closed} barrier={barrier} /> : <Leaves closed={closed} barrier={barrier} />}
       {closed && (
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider args={[w / 2, h / 2, Math.max(0.15, d / 2)]} />

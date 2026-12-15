@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Barlow:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap');
+@import './fonts.css';
 @import 'tailwindcss';
 
 @theme {

@@ -260,3 +260,15 @@ describe('completion', () => {
     expect(prog().score).toBe(score);
   });
 });
+
+describe('picking things up', () => {
+  it('says what was taken, also for gear that has no quick slot', () => {
+    resetPlayer();
+    const e = start('earthquake');
+    for (const [id, item] of [['helmet', 'helmet'], ['repair', 'repair_kit'], ['comm2', 'comm_part'], ['medkit', 'medkit']] as const) {
+      e.interact(obj(e, id));
+      expect(rt().picked?.items).toEqual([item]);
+      expect(prog().inventory[item]).toBe(1);
+    }
+  });
+});

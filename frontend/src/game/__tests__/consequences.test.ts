@@ -67,8 +67,8 @@ describe('decisions depend on the survivor', () => {
       for (const d of Object.values(cfg.decisions))
         for (const o of d.options) {
           if (o.outcomes.length < 2) continue;
-          // The flashlight in the ambulance only adds a find, so it isn't announced.
-          if (`${cfg.id}.${d.id}.${o.id}` === 'flood.vehicle.search') continue;
+          // The flashlight in the ambulance only adds a find, and waiting in the bunker is good either way, so it isn't announced.
+          if (['flood.vehicle.search', 'landslide.bunker.wait'].includes(`${cfg.id}.${d.id}.${o.id}`)) continue;
           expect(o.favours, `${cfg.id}.${d.id}.${o.id}`).toEqual(o.outcomes[0].when);
         }
   });

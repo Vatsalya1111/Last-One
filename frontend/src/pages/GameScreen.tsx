@@ -193,6 +193,14 @@ export default function GameScreen() {
     return () => window.removeEventListener('keydown', h);
   }, [togglePause, closeOverlay, chatOpen, pauseTab, engine]);
 
+  // ORION answers the moment the survivor reaches the core; a score sheet in between would break the spell.
+  const meeting = modal?.type === 'complete' && scenarioId === 'facility';
+  useEffect(() => {
+    if (!meeting) return;
+    const id = setTimeout(() => go('ending'), 1400);
+    return () => clearTimeout(id);
+  }, [meeting, go]);
+
   const toDashboard = async () => {
     await flushSave();
     go('dashboard');
@@ -285,7 +293,8 @@ export default function GameScreen() {
       {engine && modal?.type === 'outcome' && <OutcomeModal engine={engine} outcome={modal.outcome} seconds={modal.seconds} />}
       {engine && modal?.type === 'log' && <LogModal engine={engine} logId={modal.logId} />}
       {engine && modal?.type === 'sign' && <SignModal engine={engine} />}
-      {modal?.type === 'complete' && (
+      {meeting && <motion.div className="absolute inset-0 z-40 bg-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2 }} />}
+      {modal?.type === 'complete' && !meeting && (
         <SurvivalReport report={modal.report} score={modal.score} last={!modal.nextScenario} onNext={nextChapter} onHome={toDashboard} />
       )}
       {modal?.type === 'fail' && <FailModal reason={modal.reason} onRetry={retry} onHome={() => { engine?.restoreCheckpoint(); void toDashboard(); }} />}

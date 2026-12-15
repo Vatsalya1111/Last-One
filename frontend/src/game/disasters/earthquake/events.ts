@@ -11,6 +11,20 @@ const mainQuake: ActionDef[] = [
 
 const events: ScenarioEvent[] = [
   {
+    id: 'knows_cover',
+    trigger: { type: 'flag', flag: 'knows_cover' },
+    when: { notFlags: ['quake_on'] },
+    actions: [
+      {
+        type: 'orion',
+        text: {
+          en: 'A solid table. You are practising for something. If the ground moves: drop, take cover, hold on.',
+          hi: 'एक मज़बूत मेज़। आप किसी चीज़ का अभ्यास कर रहे हैं। ज़मीन हिले तो: नीचे झुकें, आड़ लें, पकड़े रहें।',
+        },
+      },
+    ],
+  },
+  {
     id: 'explore',
     trigger: { type: 'time', at: 6 },
     actions: [

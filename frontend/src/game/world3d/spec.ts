@@ -12,7 +12,7 @@ export interface Barrier {
   id: string;
   while?: Condition;
   box: Box;
-  kind: 'gate' | 'hatch' | 'rubble';
+  kind: 'gate' | 'hatch' | 'rubble' | 'blast';
 }
 
 /** Light and air of a place. */
@@ -35,7 +35,7 @@ export interface View {
   /** Moves it in metres, for example up against a wall. */
   off?: Vec3;
   /** 'none' when the scenery already shows it. */
-  look?: Sprite | 'mast' | 'none';
+  look?: Sprite | 'mast' | 'note' | 'kit' | 'none';
 }
 
 /**
@@ -77,6 +77,10 @@ export interface World3DSpec {
   roof?: { height: number; over: (x: number, z: number) => boolean };
   /** Nearest interior wall to brace against, in map pixels. */
   brace?: (x: number, y: number) => { x: number; y: number };
+  /** Where each passage leads, in metres, and the flag that holds while the player is inside. */
+  passages?: Record<string, { to: Vec3; yaw: number; enter?: string; leave?: string }>;
+  /** For a place (metres) inside a room: where that room is on the map. Null outdoors. */
+  indoors?: (x: number, z: number) => { x: number; y: number } | null;
   /** Holes the player can fall into, once the ground has opened. */
   pits?: { id: string; box: Box; while: Condition; out: (z: number) => Vec3 }[];
 }

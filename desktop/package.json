@@ -1,0 +1,25 @@
+{
+  "name": "last-one-desktop",
+  "productName": "LAST ONE",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LAST ONE: The Final Survivor, for Windows",
+  "author": "LAST ONE team",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.lastone.finalsurvivor",
+    "files": ["main.cjs", "preload.cjs", "icon.png", "game/**"],
+    "electronLanguages": ["en-US", "hi"],
+    "win": { "icon": "icon.ico", "target": "portable" },
+    "portable": { "artifactName": "LAST-ONE.exe" },
+    "directories": { "output": "out" }
+  }
+}

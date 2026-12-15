@@ -28,7 +28,13 @@ type Sfx =
   | 'heal'
   | 'quake'
   | 'whoosh'
-  | 'orion';
+  | 'orion'
+  | 'hatch'
+  | 'blastdoor'
+  | 'sting'
+  | 'assemble'
+  | 'shatter'
+  | 'glitch';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -172,6 +178,33 @@ export function sfx(name: Sfx) {
       return noiseBurst(1.6, 0.6, 120);
     case 'whoosh':
       return noiseBurst(0.6, 0.25, 2400);
+    case 'sting':
+      // Neighbouring notes that grind against each other, over a deep hit
+      [466, 494, 523, 1397].forEach((f, i) => tone(f, 1.5 + i * 0.2, 'sawtooth', 0.028, f * 0.94));
+      noiseBurst(1.2, 0.35, 140);
+      return tone(41, 2.2, 'sine', 0.6, 27);
+    case 'assemble':
+      // Thousands of small plates finding their place
+      for (let i = 0; i < 46; i++) tone(1400 + Math.random() * 3800, 0.03 + Math.random() * 0.05, 'triangle', 0.016 + (i / 46) * 0.02, undefined, 0.3 + (i / 46) ** 0.7 * 2.9);
+      tone(52, 3.4, 'sawtooth', 0.12, 88);
+      return tone(44, 1.4, 'sine', 0.6, 28, 3.2);
+    case 'shatter':
+      noiseBurst(0.6, 0.8, 5200);
+      noiseBurst(2.8, 0.7, 160);
+      for (let i = 0; i < 60; i++) tone(900 + Math.random() * 4200, 0.05 + Math.random() * 0.12, 'triangle', 0.03 * (1 - i / 70), undefined, 0.15 + (i / 60) ** 1.4 * 2.6);
+      return tone(90, 3, 'sawtooth', 0.14, 18);
+    case 'glitch':
+      for (let i = 0; i < 9; i++) tone(90 + Math.random() * 900, 0.05, 'square', 0.05, undefined, i * 0.055 + Math.random() * 0.03);
+      return noiseBurst(0.5, 0.25, 3600);
+    case 'blastdoor':
+      noiseBurst(0.4, 0.5, 320);
+      tone(70, 2.5, 'sawtooth', 0.09, 46);
+      tone(143, 2.4, 'square', 0.018, 104);
+      return tone(44, 0.8, 'sine', 0.6, 26, 2.5);
+    case 'hatch':
+      noiseBurst(0.5, 0.35, 700);
+      tone(95, 0.7, 'sawtooth', 0.07, 60);
+      return tone(48, 0.5, 'sine', 0.4, 30, 0.55);
     case 'orion':
       tone(1200, 0.06, 'sine', 0.06);
       return tone(1800, 0.08, 'sine', 0.05, undefined, 0.06);
@@ -279,4 +312,69 @@ export function setRiver(level: number | null) {
     river = { src, gain };
   }
   river.gain.gain.setTargetAtTime(level * 0.3, river.gain.context.currentTime, 0.4);
+}
+
+let dread: { nodes: OscillatorNode[]; gain: GainNode; talk: GainNode } | null = null;
+
+/**
+ * ORION close by: two low tones that beat against each other, 0 to 1 for how near it is. `talk` opens a growl under
+ * its voice, 0 to 1. Null stops it.
+ */
+export function setDread(level: number | null, talk = 0) {
+  if (level === null) {
+    if (dread) {
+      const { nodes, gain } = dread;
+      gain.gain.setTargetAtTime(0, gain.context.currentTime, 0.3);
+      setTimeout(() => {
+        nodes.forEach((n) => n.stop());
+        gain.disconnect();
+      }, 1500);
+    }
+    dread = null;
+    return;
+  }
+  if (!dread) {
+    const c = ensure();
+    if (!c || !sfxBus) return;
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    gain.connect(sfxBus);
+    const nodes = [36.7, 38.1, 55.4].map((f, i) => {
+      const o = c.createOscillator();
+      o.type = i === 2 ? 'triangle' : 'sawtooth';
+      o.frequency.value = f;
+      const low = c.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 150;
+      const g = c.createGain();
+      g.gain.value = i === 2 ? 0.5 : 0.35;
+      o.connect(low).connect(g).connect(gain);
+      return o;
+    });
+    // The growl: a rough tone through two bands, like a throat that isn't one.
+    const talkGain = c.createGain();
+    talkGain.gain.value = 0;
+    talkGain.connect(sfxBus);
+    const rough = c.createOscillator();
+    rough.type = 'sawtooth';
+    rough.frequency.value = 58;
+    const wobble = c.createOscillator();
+    wobble.frequency.value = 23;
+    const depth = c.createGain();
+    depth.gain.value = 9;
+    wobble.connect(depth).connect(rough.frequency);
+    for (const f of [290, 820]) {
+      const band = c.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = f;
+      band.Q.value = 4;
+      rough.connect(band).connect(talkGain);
+    }
+    nodes.push(rough, wobble);
+    nodes.forEach((n) => n.start());
+    dread = { nodes, gain, talk: talkGain };
+  }
+  const t = dread.gain.context.currentTime;
+  dread.gain.gain.setTargetAtTime(level * 0.3, t, 0.5);
+  dread.talk.gain.setTargetAtTime(talk * 0.2, t, 0.03);
 }

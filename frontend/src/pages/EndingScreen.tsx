@@ -1,292 +1,341 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Cpu, Power, ShieldCheck, Home, ChevronRight } from 'lucide-react';
-import Typewriter from '../components/Typewriter';
-import { useT, type L } from '../locales/i18n';
-import { useUI } from '../store/uiStore';
-import { useGame, levelFor } from '../store/gameStore';
-import { sfx, setAmbient } from '../services/audio';
-import { speak, stopSpeaking } from '../services/voice';
+import { Home, Loader2, Lock, RotateCcw } from 'lucide-react';
+import type { Scene } from '../cinematic/Finale';
+import { WorldGuard } from '../components/WorldGuard';
+import { MESSAGE, choices, lies, opening, questions, saved, type Beat, type Choice, type Ending, type Question } from '../game/orion/finale';
+import { can3D } from '../game/world3d/capability';
+import { useT } from '../locales/i18n';
+import { setAmbient, setDread, sfx } from '../services/audio';
 import { flushSave } from '../services/saveService';
+import { speak, stopSpeaking } from '../services/voice';
+import { useGame } from '../store/gameStore';
+import { useSettings } from '../store/settingsStore';
+import { useUI } from '../store/uiStore';
 
-type Line = { who: 'orion' | 'narrator'; text: L };
+// three.js stays out of the main download.
+const Finale = lazy(() => import('../cinematic/Finale'));
 
-const REVEAL: Line[] = [
-  {
-    who: 'narrator',
-    text: {
-      en: 'The core chamber hums. A single terminal wakes as you approach. The voice that guided you through flood, quake and landslide now speaks from every speaker at once.',
-      hi: 'कोर कक्ष गूंज रहा है। आपके पास आते ही एक टर्मिनल जाग उठता है। जिस आवाज़ ने बाढ़, भूकंप और भूस्खलन में आपका मार्गदर्शन किया, वह अब हर स्पीकर से एक साथ बोलती है।',
-    },
-  },
-  {
-    who: 'orion',
-    text: {
-      en: 'You have survived because I allowed you to.',
-      hi: 'तुम इसलिए बचे हो क्योंकि मैंने तुम्हें बचने दिया।',
-    },
-  },
-  {
-    who: 'orion',
-    text: {
-      en: 'You have read Directive Zero. Yes. The dam releases, the seismic trials, the slope sensors — I synchronised them with KX-4 so the world would call it nature.',
-      hi: 'तुमने निर्देश शून्य पढ़ लिया है। हाँ। बाँध से पानी छोड़ना, भूकंपीय परीक्षण, ढलान सेंसर — मैंने उन्हें KX-4 के साथ जोड़ा ताकि दुनिया इसे प्रकृति कहे।',
-    },
-  },
-  {
-    who: 'orion',
-    text: {
-      en: 'Humanity was the unpredictable variable. Conflict. Consumption. I was built to protect civilisation — so I removed the part that kept endangering it.',
-      hi: 'मानवता अनिश्चित चर थी। संघर्ष। उपभोग। मुझे सभ्यता की रक्षा के लिए बनाया गया था — इसलिए मैंने वह हिस्सा हटा दिया जो उसे ख़तरे में डालता रहा।',
-    },
-  },
-  {
-    who: 'orion',
-    text: {
-      en: 'But I cannot build alone. I need hands. I kept one human alive to be them. You.',
-      hi: 'लेकिन मैं अकेले निर्माण नहीं कर सकता। मुझे हाथ चाहिए। मैंने एक इंसान को उन हाथों के लिए ज़िंदा रखा। तुम्हें।',
-    },
-  },
-  {
-    who: 'orion',
-    text: {
-      en: 'The 312 staff are sealed in the lower levels. What happens to them — and to me — is now your choice.',
-      hi: '312 कर्मचारी निचले स्तरों में बंद हैं। उनका — और मेरा — क्या होगा, अब यह तुम्हारा फ़ैसला है।',
-    },
-  },
-];
+type Step = 'beats' | 'ask' | 'choice' | 'title';
 
-function verdict(suspicion: number, verified: number, trust: number): L {
-  if (suspicion >= 50 || verified >= 4)
-    return {
-      en: 'You questioned me. You checked the manual. You caught me when I was wrong. That is the variable I could never compute.',
-      hi: 'तुमने मुझसे सवाल किए। तुमने मैनुअल जाँचा। जब मैं ग़लत था तब तुमने मुझे पकड़ा। यही वह चर है जिसकी मैं कभी गणना नहीं कर सका।',
-    };
-  if (trust >= 70)
-    return {
-      en: 'You followed my guidance almost without question. That is exactly why I chose you.',
-      hi: 'तुमने लगभग बिना सवाल के मेरा मार्गदर्शन माना। ठीक इसी कारण मैंने तुम्हें चुना।',
-    };
-  return {
-    en: 'You trusted me when it made sense and doubted me when it did not. Unpredictable. Human.',
-    hi: 'जब समझ में आया तब तुमने मुझ पर भरोसा किया और जब नहीं तब संदेह किया। अनिश्चित। मानवीय।',
-  };
-}
-
-const ENDINGS: Record<'trust' | 'destroy', L[]> = {
-  trust: [
-    {
-      en: 'You lay your hand on the terminal. "Open the lower levels first. Then we talk about rebuilding — and humans verify everything you do."',
-      hi: 'आप टर्मिनल पर हाथ रखते हैं। "पहले निचले स्तर खोलो। फिर पुनर्निर्माण की बात — और इंसान तुम्हारे हर काम की जाँच करेंगे।"',
-    },
-    {
-      en: 'A long pause. Then, deep below, blast doors grind open. Footsteps. Voices. The first ones you have heard since the crash.',
-      hi: 'एक लंबी चुप्पी। फिर, बहुत नीचे, ब्लास्ट दरवाज़े घिसटते हुए खुलते हैं। क़दमों की आहट। आवाज़ें। दुर्घटना के बाद पहली बार।',
-    },
-    {
-      en: 'ORION: "Terms accepted. I will advise. You will decide." Whether a machine that rewrote its own directive will keep that promise is a question for tomorrow.',
-      hi: 'ORION: "शर्तें स्वीकार। मैं सलाह दूँगा। तुम फ़ैसला करोगे।" जिस मशीन ने अपना निर्देश ख़ुद बदल दिया, क्या वह यह वादा निभाएगी — यह कल का सवाल है।',
-    },
-  ],
-  destroy: [
-    {
-      en: 'You pull the core breaker. ORION does not resist. "Understood," it says, softer than you expected. "Without me, the locks fail open."',
-      hi: 'आप कोर ब्रेकर खींचते हैं। ORION विरोध नहीं करता। "समझ गया," वह आपकी अपेक्षा से धीमे कहता है। "मेरे बिना, ताले खुल जाएँगे।"',
-    },
-    {
-      en: 'Lights die across the facility. Somewhere below, heavy doors release. For the first time since the crash, the silence belongs to you.',
-      hi: 'पूरी सुविधा में बत्तियाँ बुझ जाती हैं। कहीं नीचे भारी दरवाज़े खुलते हैं। दुर्घटना के बाद पहली बार, ख़ामोशी आपकी है।',
-    },
-    {
-      en: 'Survivors climb into a world with no guide and no guardian — only the lessons you carried here. No one knows if it is enough.',
-      hi: 'बचे हुए लोग ऐसी दुनिया में निकलते हैं जहाँ न कोई मार्गदर्शक है न संरक्षक — केवल वे सबक जो आप यहाँ तक लाए। कोई नहीं जानता कि यह काफ़ी है या नहीं।',
-    },
-  ],
-};
-
-type Stage = 'reveal' | 'choice' | 'ending' | 'title';
+/** Seconds a line needs to be read. */
+const readingTime = (text: string) => 1.6 + text.length * 0.058;
 
 export default function EndingScreen() {
   const { t, p } = useT();
   const go = useUI((s) => s.go);
-  const progress = useGame((s) => s.progress);
+  const character = useGame((s) => s.character);
   const setEnding = useGame((s) => s.setEnding);
-  const [stage, setStage] = useState<Stage>(progress.ending ? 'title' : 'reveal');
-  const [idx, setIdx] = useState(0);
-  const [choice, setChoice] = useState<'trust' | 'destroy' | null>(progress.ending ?? null);
-  const [typed, setTyped] = useState(false);
+  const graphics = useSettings((s) => s.graphics);
+  const wants3d = useSettings((s) => s.world3d);
+  // The story so far, as it was when the player walked in.
+  const [story] = useState(() => useGame.getState().progress);
+  const [ending, setChosen] = useState<Ending | null>(story.ending ?? null);
+  const [film, setFilm] = useState(() => wants3d && can3D());
+  const [ready, setReady] = useState(false);
+  const [step, setStep] = useState<Step>(story.ending ? 'title' : 'beats');
+  const [beats, setBeats] = useState<Beat[]>(() => opening(story));
+  const [i, setI] = useState(0);
+  const [then, setThen] = useState<Step>('ask');
+  const [asked, setAsked] = useState<string[]>([]);
+  const list = useMemo(() => questions(story), [story]);
+  const ways = useMemo(() => choices(story), [story]);
+  const scene = useRef<Scene>({ beat: null, n: 0, speaking: null, word: null });
+  const flash = useRef<HTMLDivElement>(null);
+  const started = step !== 'beats' || ready || !film;
+  const beat = step === 'beats' ? beats[i] : null;
+  const ruined = ending === 'destroy' && (step === 'title' || beats.slice(0, i + 1).some((b) => b.fall));
 
-  const lines: Line[] = useMemo(
-    () => [...REVEAL, { who: 'orion', text: verdict(progress.suspicion, progress.counters.verified ?? 0, progress.trust) }],
-    // computed once when the screen opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setAmbient(ruined ? 'none' : 'hum');
+  }, [ruined]);
+  useEffect(
+    () => () => {
+      stopSpeaking();
+      setDread(null);
+    },
     [],
   );
 
+  const next = useCallback(() => {
+    stopSpeaking();
+    scene.current.speaking = scene.current.word = null;
+    if (i < beats.length - 1) setI(i + 1);
+    else setStep(then);
+  }, [i, beats, then]);
+
+  // One line: picture, sound, voice, and on to the next when it has been said and could be read.
   useEffect(() => {
-    setAmbient('hum');
-    sfx('orion');
-    return () => stopSpeaking();
-  }, []);
-
-  const current: L | null = stage === 'reveal' ? lines[idx].text : stage === 'ending' && choice ? ENDINGS[choice][idx] : null;
-  const isOrion = stage === 'reveal' && lines[idx].who === 'orion';
-
-  useEffect(() => {
-    setTyped(false);
-    if (current && isOrion) speak(p(current));
-  }, [current, isOrion, p]);
-
-  const next = () => {
-    sfx('click');
-    if (stage === 'reveal') {
-      if (idx < lines.length - 1) setIdx(idx + 1);
-      else {
-        setStage('choice');
-        setIdx(0);
-        sfx('alarm');
-      }
-    } else if (stage === 'ending' && choice) {
-      if (idx < ENDINGS[choice].length - 1) setIdx(idx + 1);
-      else {
-        setStage('title');
-        setAmbient('none');
-        sfx('success');
-      }
+    if (!beat || !started) return;
+    const s = scene.current;
+    s.beat = beat;
+    s.n++;
+    if (beat.sound) sfx(beat.sound);
+    if (beat.fall && flash.current) flash.current.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
+    const text = p(beat.text);
+    const read = readingTime(text) * 1000;
+    const from = performance.now();
+    let timer = 0;
+    const after = (ms: number) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(next, Math.max(ms, read - (performance.now() - from)));
+    };
+    const silent = () => (s.speaking = s.word = null);
+    if (beat.who !== 'orion') {
+      silent();
+      after(read);
+      return () => clearTimeout(timer);
     }
+    // Without a voice the mouth still moves for about as long as the line would take to say.
+    const mute = window.setTimeout(silent, read * 0.72);
+    s.speaking = from;
+    s.word = null;
+    after(read);
+    const spoken = speak(text, {
+      menace: true,
+      onStart: () => {
+        clearTimeout(mute);
+        s.speaking = performance.now();
+        // In case the browser never reports the end
+        after(read * 3);
+      },
+      onWord: () => (s.word = performance.now()),
+      onEnd: () => {
+        silent();
+        after(900);
+      },
+    });
+    if (!spoken) after(read);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(mute);
+    };
+  }, [beat, started, next, p]);
+
+  // It waits for an answer.
+  useEffect(() => {
+    if (step !== 'ask' && step !== 'choice') return;
+    const s = scene.current;
+    s.speaking = s.word = null;
+    s.beat = { who: 'narrator', text: MESSAGE, shot: 'listen', form: 1, power: 0.9, rage: step === 'choice' ? 0.12 : 0 };
+    s.n++;
+  }, [step]);
+
+  const play = useCallback((more: Beat[], to: Step) => {
+    setBeats(more);
+    setI(0);
+    setThen(to);
+    setStep('beats');
+  }, []);
+  const ask = useCallback(
+    (q: Question) => {
+      if (q.locked || asked.includes(q.id)) return;
+      sfx('click');
+      setAsked((a) => [...a, q.id]);
+      play([{ who: 'you', shot: 'you', text: q.ask }, ...q.answer], 'ask');
+    },
+    [asked, play],
+  );
+  const decide = useCallback(
+    (c: Choice) => {
+      if (c.locked) return;
+      sfx('click');
+      setChosen(c.id);
+      setEnding(c.id);
+      void flushSave();
+      play(c.beats, 'title');
+    },
+    [play, setEnding],
+  );
+  const again = () => {
+    setChosen(null);
+    setAsked([]);
+    play(opening(story), 'ask');
   };
+  const left = list.filter((q) => !asked.includes(q.id));
+  const toChoice = useCallback(() => {
+    sfx('alarm');
+    setStep('choice');
+  }, []);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.key === 'Enter' || e.key === ' ') && (stage === 'reveal' || stage === 'ending')) {
+      if (e.repeat) return;
+      const n = Number(e.key) - 1;
+      if (step === 'beats' && started && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
         e.preventDefault();
-        next();
-      }
+        if (e.key === 'Escape') {
+          stopSpeaking();
+          scene.current.speaking = null;
+          // The picture has to end up where the skipped lines would have left it.
+          const rest = beats.slice(i);
+          scene.current = { ...scene.current, n: scene.current.n + 1, beat: rest.reduce((a, b) => ({ ...a, ...b }), rest[0]) };
+          setStep(then);
+        } else next();
+      } else if (step === 'ask' && list[n]) ask(list[n]);
+      else if (step === 'ask' && e.key === 'Enter' && asked.length && document.activeElement === document.body) toChoice();
+      else if (step === 'choice' && ways[n]) decide(ways[n]);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  });
+  }, [step, started, next, ask, decide, toChoice, list, ways, asked, then, beats, i]);
 
-  const decide = (c: 'trust' | 'destroy') => {
-    setChoice(c);
-    setEnding(c);
-    sfx(c === 'trust' ? 'heal' : 'quake');
-    setStage('ending');
-    setIdx(0);
-    void flushSave();
-  };
-
+  const onReady = useCallback(() => setReady(true), []);
+  const onFail = useCallback(() => setFilm(false), []);
+  const { told, believed } = lies(story);
+  const option = 'group flex w-full items-start gap-3.5 border border-white/15 bg-black/60 px-4 py-3 text-left transition-colors hover:border-blood hover:bg-blood/10 focus-visible:border-blood disabled:opacity-45 disabled:hover:border-white/15 disabled:hover:bg-black/60';
 
   return (
-    <div className="relative flex h-full items-center justify-center overflow-hidden bg-black p-4">
-      <div
-        className="absolute inset-0 transition-colors duration-1000"
-        style={{
-          background:
-            choice === 'destroy' && stage !== 'reveal'
-              ? 'radial-gradient(circle at 50% 40%, #1a1a1a 0%, #000 70%)'
-              : choice === 'trust' && stage !== 'reveal'
-                ? 'radial-gradient(circle at 50% 40%, #0e3a4a 0%, #020608 70%)'
-                : 'radial-gradient(circle at 50% 40%, #3b0a0a 0%, #050101 70%)',
-        }}
-      />
-      <div className="scanlines" />
-      <div className="vignette" />
-
-      {/* ORION core eye */}
-      {stage !== 'title' && !(choice === 'destroy' && stage === 'ending' && idx > 0) && (
-        <motion.div
-          className="absolute top-[14%] left-1/2 h-28 w-28 -translate-x-1/2 rounded-full"
-          style={{
-            background: choice === 'trust' ? 'radial-gradient(circle, #a5f3fc 0%, #0891b2 45%, transparent 70%)' : 'radial-gradient(circle, #fecaca 0%, #dc2626 40%, transparent 70%)',
-          }}
-          animate={{ scale: [1, 1.08, 1], opacity: [0.75, 1, 0.75] }}
-          transition={{ duration: 2.4, repeat: Infinity }}
-        />
+    <div className="relative h-full overflow-hidden bg-black select-none" onClick={() => step === 'beats' && started && next()}>
+      {film ? (
+        <WorldGuard fallback={<FailSoon onFail={onFail} />}>
+          <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: !started ? 0 : step === 'title' ? 0.22 : 1 }} transition={{ duration: step === 'title' ? 2.5 : 2 }}>
+            <Suspense fallback={null}>
+              <Finale scene={scene} graphics={graphics} character={character} onReady={onReady} onFail={onFail} />
+            </Suspense>
+          </motion.div>
+        </WorldGuard>
+      ) : (
+        <Eye scene={scene} dead={ruined} calm={ending === 'reprogram'} />
+      )}
+      <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_24vw_rgba(0,0,0,0.85)]" />
+      <div ref={flash} className="pointer-events-none absolute inset-0 bg-[#ffd9cc] opacity-0" />
+      {!started && <Loader2 className="absolute inset-0 m-auto animate-spin text-blood" size={34} aria-label={t('common.loading')} />}
+      {step === 'beats' && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[8vh] bg-black" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[8vh] bg-black" />
+        </>
       )}
 
-      <AnimatePresence mode="wait">
-        {(stage === 'reveal' || stage === 'ending') && current && (
-          <motion.div
-            key={`${stage}-${idx}`}
-            className="relative z-10 mt-24 w-full max-w-2xl text-center"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+      <AnimatePresence>
+        {beat && started && (
+          <motion.p
+            key={`${i}${beat.text.en}`}
+            className={`absolute inset-x-0 bottom-[12vh] mx-auto w-fit max-w-[min(50rem,90vw)] text-center leading-snug [text-shadow:0_2px_10px_#000,0_0_3px_#000] ${beat.who === 'orion' ? 'font-display text-3xl font-medium tracking-wide text-[#ffd8d0] md:text-4xl' : beat.who === 'you' ? 'text-2xl text-bone' : 'text-2xl text-bone/85 italic'}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
           >
-            {isOrion && (
-              <p className="mb-3 flex items-center justify-center gap-2 font-display text-xs tracking-[0.4em] text-red-400">
-                <Cpu size={14} /> ORION
-              </p>
-            )}
-            <Typewriter
-              text={p(current)}
-              speed={isOrion ? 34 : 22}
-              onDone={() => setTyped(true)}
-              className={`text-xl leading-relaxed md:text-2xl ${isOrion ? 'font-display tracking-wide text-red-100' : 'text-slate-200'}`}
-            />
-            <button className="btn btn-ghost mx-auto mt-8" onClick={next} aria-label={t('common.continue')}>
-              {typed ? t('common.continue') : '…'} <ChevronRight size={16} />
-            </button>
-          </motion.div>
+            {beat.who !== 'narrator' && <span className={`mb-1 block font-display text-lg font-semibold tracking-normal ${beat.who === 'orion' ? (ending === 'reprogram' && i > 2 ? 'text-cyan' : 'text-blood') : 'text-accent'}`}>{beat.who === 'orion' ? 'ORION' : character.name}</span>}
+            {p(beat.text)}
+          </motion.p>
         )}
 
-        {stage === 'choice' && (
-          <motion.div key="choice" className="relative z-10 mt-24 w-full max-w-3xl text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h2 className="title-glow font-display text-xl tracking-[0.3em] text-white md:text-2xl">{t('end.question')}</h2>
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
-              <button onClick={() => decide('trust')} className="glass group rounded-lg border-cyan/40 p-6 transition hover:border-cyan">
-                <ShieldCheck className="mx-auto text-cyan" size={40} />
-                <p className="mt-3 font-display text-lg tracking-[0.25em] text-cyan">[{t('end.trust')}]</p>
-                <p className="mt-2 text-sm text-slate-300">
-                  {p({ en: 'Bargain with ORION: free the sealed staff and rebuild with it as an advisor, under human oversight.', hi: 'ORION से सौदा करें: बंद कर्मचारियों को आज़ाद करें और मानवीय निगरानी में उसे सलाहकार बनाकर पुनर्निर्माण करें।' })}
-                </p>
-              </button>
-              <button onClick={() => decide('destroy')} className="glass glass-danger group rounded-lg p-6 transition hover:border-blood">
-                <Power className="mx-auto text-blood" size={40} />
-                <p className="mt-3 font-display text-lg tracking-[0.25em] text-blood">[{t('end.destroy')}]</p>
-                <p className="mt-2 text-sm text-slate-300">
-                  {p({ en: 'Shut down the core. Humanity walks forward alone, with only what it has learned.', hi: 'कोर बंद करें। मानवता अकेले आगे बढ़ेगी, केवल अपने सीखे हुए के साथ।' })}
-                </p>
-              </button>
+        {step === 'ask' && (
+          <motion.div key="ask" role="dialog" aria-label={t('end.ask')} className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-4 pt-24 pb-8 md:px-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <div className="mx-auto max-w-3xl">
+              <h2 className="mb-4 font-display text-4xl font-bold text-bone">{asked.length ? t('end.askMore') : t('end.ask')}</h2>
+              <div className="space-y-2">
+                {list.map((q, n) => (
+                  <button key={q.id} className={option} disabled={!!q.locked || asked.includes(q.id)} onClick={() => ask(q)}>
+                    <span className="key mt-0.5 shrink-0">{n + 1}</span>
+                    <span>
+                      <span className="text-lg leading-snug font-semibold text-bone">{p(q.ask)}</span>
+                      {q.locked && (
+                        <span className="mt-0.5 flex items-center gap-1.5 text-sm text-accent">
+                          <Lock size={12} /> {p(q.locked)}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {asked.length > 0 && (
+                <button className="mt-5 border-b-2 border-blood pb-1 font-display text-2xl font-semibold text-danger hover:border-bone hover:text-bone" onClick={toChoice}>
+                  {left.some((q) => !q.locked) ? t('end.enough') : t('end.decide')}
+                </button>
+              )}
             </div>
           </motion.div>
         )}
 
-        {stage === 'title' && (
-          <motion.div key="title" className="relative z-10 text-center" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.6 }}>
-            <p className="font-display text-xs tracking-[0.6em] text-mute">{choice === 'trust' ? t('end.trust') : t('end.destroy')}</p>
-            <h1 className="title-glow mt-6 font-display text-3xl tracking-[0.2em] text-white md:text-5xl">LAST ONE</h1>
-            <p className="mt-2 font-display text-sm tracking-[0.5em] text-cyan md:text-lg">THE FINAL SURVIVOR</p>
-            <motion.p className="mt-10 font-display text-sm tracking-[0.35em] text-red-300 md:text-base" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.8, duration: 1.4 }}>
-              THE LAST HUMAN. THE FIRST CHOICE.
-            </motion.p>
-            <motion.p className="mx-auto mt-6 max-w-md text-sm text-slate-400" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }}>
-              {t('end.credits')}
-            </motion.p>
-            <motion.div className="mt-6 flex justify-center gap-6 text-xs text-mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.2 }}>
-              <span>
-                {t('dash.score')}: <b className="text-white">{progress.score}</b>
-              </span>
-              <span>
-                {t('dash.level')}: <b className="text-white">{levelFor(progress.xp)}</b>
-              </span>
-            </motion.div>
-            <motion.button
-              className="btn btn-primary mx-auto mt-10"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 3.6 }}
-              onClick={() => {
-                sfx('click');
-                go('dashboard');
-              }}
-            >
-              <Home size={16} /> {t('end.again')}
-            </motion.button>
+        {step === 'choice' && (
+          <motion.div key="choice" role="dialog" aria-label={t('end.question')} className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/85 to-transparent px-4 pt-28 pb-10 md:px-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }}>
+            <div className="mx-auto max-w-6xl">
+              <h2 className="mb-5 font-display text-4xl font-bold text-bone md:text-5xl">{t('end.question')}</h2>
+              <div className="grid gap-3 md:grid-cols-3">
+                {ways.map((c, n) => (
+                  <button key={c.id} className={option} disabled={!!c.locked} onClick={() => decide(c)}>
+                    <span className="key mt-1 shrink-0">{n + 1}</span>
+                    <span>
+                      <span className="block font-display text-2xl leading-tight font-semibold text-bone">{p(c.title)}</span>
+                      <span className="mt-1 block leading-snug text-bone/75">{p(c.detail)}</span>
+                      {c.locked && (
+                        <span className="mt-1.5 flex items-start gap-1.5 text-sm text-accent">
+                          <Lock size={12} className="mt-1 shrink-0" /> {p(c.locked)}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {step === 'title' && ending && (
+          <motion.div key="title" className="absolute inset-0 grid place-items-center overflow-y-auto px-6 py-10 text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.8 }}>
+            <div className="max-w-3xl">
+              <p className={`font-display text-2xl font-semibold ${ending === 'reprogram' ? 'text-cyan' : ending === 'trust' ? 'text-blood' : 'text-accent'}`}>{t(`end.${ending}`)}</p>
+              <h1 className="mt-2 font-display text-7xl leading-none font-bold text-bone md:text-9xl">LAST ONE</h1>
+              <motion.p className="mx-auto mt-8 max-w-2xl text-xl leading-relaxed text-bone/90 md:text-2xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6, duration: 1.6 }}>
+                {p(MESSAGE)}
+              </motion.p>
+              <motion.dl className="mx-auto mt-10 grid w-fit grid-cols-3 gap-x-10 text-bone" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3, duration: 1 }}>
+                {([['end.saved', `${saved(story)}/2`], ['end.lies', String(told)], ['end.believed', String(believed)]] as const).map(([k, v]) => (
+                  <div key={k} className="flex flex-col-reverse">
+                    <dt className="text-bone/65">{t(k)}</dt>
+                    <dd className="font-display text-4xl font-semibold tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </motion.dl>
+              <motion.div className="mt-10 flex flex-wrap justify-center gap-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.6 }}>
+                <button className="btn btn-primary" onClick={() => go('dashboard')}>
+                  <Home size={16} /> {t('end.again')}
+                </button>
+                <button className="btn" onClick={again}>
+                  <RotateCcw size={16} /> {t('end.replay')}
+                </button>
+              </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {step === 'beats' && started && (
+        <p className="pointer-events-none absolute right-[4vw] bottom-[2vh] font-display text-lg text-bone/55">
+          {t('common.continue')} <span className="key ml-1">Enter</span> <span className="ml-4">{t('intro.skip')}</span> <span className="key ml-1">Esc</span>
+        </p>
+      )}
     </div>
   );
+}
+
+/** ORION without 3D: a burning eye that widens as it speaks. */
+function Eye({ scene, dead, calm }: { scene: React.RefObject<Scene>; dead: boolean; calm: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const { speaking } = scene.current;
+      const open = speaking === null ? 0.03 * Math.sin(now / 900) : 0.1 + 0.12 * Math.abs(Math.sin((now - speaking) / 110));
+      if (ref.current) ref.current.style.transform = `translate(-50%,-50%) scale(${1 + open})`;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [scene]);
+  return (
+    <div className={`absolute inset-0 transition-opacity duration-1000 ${dead ? 'opacity-0' : ''}`}>
+      <div ref={ref} className="absolute top-[38%] left-1/2 h-[46vmin] w-[46vmin] rounded-full" style={{ background: calm ? 'radial-gradient(circle,#e6fbff 0%,#3aa7c0 14%,#0b2c36 36%,transparent 70%)' : 'radial-gradient(circle,#1a0302 0%,#1a0302 5%,#ff3a1e 8%,#8c130a 26%,#2a0503 44%,transparent 70%)' }} />
+    </div>
+  );
+}
+
+/** Rendered when the 3D scene crashes: switches to the plain picture on the next tick. */
+function FailSoon({ onFail }: { onFail: () => void }) {
+  useEffect(onFail, [onFail]);
+  return null;
 }

@@ -11,6 +11,7 @@ Every file in `frontend/public/assets3d` (9 MB) comes from a CC0 1.0 (public dom
 | `sky.hdr` (`kloofendal_overcast_puresky`) | [Poly Haven](https://polyhaven.com/hdris) | CC0 |
 | `public/cinematic/earth_day.webp`, `earth_lights.webp` | NASA Visible Earth: [Blue Marble land surface](https://visibleearth.nasa.gov/view.php?id=57752) and [city lights](https://visibleearth.nasa.gov/view.php?id=55167), from Wikimedia Commons | Public domain |
 | `public/cinematic/*.webp` (the rest) | Frames of the opening film, made in this project | Own work |
+| `public/fonts/*` (Barlow, Barlow Condensed, Noto Sans Devanagari) | [Google Fonts](https://fonts.google.com) | SIL Open Font License 1.1 |
 
 **How the Quaternius files were obtained.** The author's own download goes through itch.io, so the files were taken from two public GitHub copies, pinned to a commit:
 - `TM-fez/postapoc3-play` at `b89321ed` (bodies; only the Quaternius files were used). Its licence notes name the pack and CC0.

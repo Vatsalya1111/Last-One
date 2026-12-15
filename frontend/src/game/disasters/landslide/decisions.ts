@@ -164,6 +164,56 @@ const decisions: Record<string, Decision> = {
     ],
   },
 
+  bunker: {
+    id: 'bunker',
+    dismissable: true,
+    title: { en: 'The bunker', hi: 'बंकर' },
+    prompt: {
+      en: 'Twelve bunks under solid rock, off to the side of the slope. The hatch has a wheel on the inside.',
+      hi: 'ढलान से हटकर, ठोस चट्टान के नीचे बारह बिस्तर। हैच के अंदर की तरफ़ एक पहिया लगा है।',
+    },
+    options: [
+      {
+        id: 'wait',
+        label: { en: 'Close the hatch, lie down and wait it out', hi: 'हैच बंद करें, लेटें और गुज़रने का इंतज़ार करें' },
+        detail: { en: 'You recover. Time passes outside.', hi: 'आपकी ताक़त लौटती है। बाहर समय बीतता है।' },
+        time: 40,
+        outcomes: [
+          {
+            when: { flags: ['rumble'] },
+            quality: 'good',
+            text: {
+              en: 'The wheel turns and the world goes quiet. Somewhere above, the mountain moves for a long time. Dust falls from the ceiling. The rock holds.',
+              hi: 'पहिया घूमता है और सब शांत हो जाता है। ऊपर कहीं पहाड़ देर तक खिसकता रहता है। छत से धूल गिरती है। चट्टान टिकी रहती है।',
+            },
+            effects: { energy: 25, health: 8, xp: 40, flags: ['bunker_rested'] },
+            insight: {
+              en: 'During a landslide, strong shelter that lies out of its path is worth more than distance covered. Stay put until the ground has been still for a while.',
+              hi: 'भूस्खलन के दौरान उसके रास्ते से हटकर मज़बूत आश्रय, तय की गई दूरी से ज़्यादा काम का है। ज़मीन कुछ देर स्थिर रहने तक वहीं रुकें।',
+            },
+          },
+          {
+            quality: 'good',
+            text: {
+              en: 'You sleep for the first time since the crash. Nothing moves outside yet, but now you know where to run when it does.',
+              hi: 'दुर्घटना के बाद आप पहली बार सोते हैं। बाहर अभी कुछ नहीं हिला, पर अब आप जानते हैं कि हिलने पर कहाँ भागना है।',
+            },
+            effects: { energy: 25, health: 8, xp: 20, flags: ['bunker_rested'] },
+            insight: {
+              en: 'Find your shelter before you need it. In a real emergency there is no time left to look.',
+              hi: 'ज़रूरत पड़ने से पहले अपना आश्रय खोज लें। असली आपात स्थिति में खोजने का समय नहीं होता।',
+            },
+          },
+        ],
+      },
+      {
+        id: 'later',
+        label: { en: 'Not now', hi: 'अभी नहीं' },
+        outcomes: [{ quality: 'risky', text: { en: 'You stay on your feet.', hi: 'आप खड़े रहते हैं।' }, effects: {} }],
+      },
+    ],
+  },
+
   bridge: {
     id: 'bridge',
     dismissable: true,

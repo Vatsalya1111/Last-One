@@ -37,8 +37,25 @@ const objects: MapObject[] = [
   { id: 'cave', kind: 'sign', sprite: 'cave', x: 450, y: 960, label: { en: 'Rock overhang', hi: 'चट्टानी छज्जा' },
     text: { en: 'A deep overhang in solid rock, well to the side of the gully. Dry, and out of the slide path.', hi: 'ठोस चट्टान में गहरा छज्जा, नाले से काफ़ी हटकर। सूखा, और भूस्खलन के रास्ते से बाहर।' } },
   {
-    id: 'shelter', kind: 'log', sprite: 'hatch', x: 170, y: 1190, logId: 'log_shelter',
+    id: 'shelter', kind: 'passage', sprite: 'hatch', x: 170, y: 1190, logId: 'log_shelter',
     label: { en: 'Hidden bunker hatch', hi: 'छिपा बंकर हैच' }, effects: { flags: ['found_shelter'] },
+  },
+  // Inside the bunker. Only the 3D world has the room; there these stand where its views put them.
+  {
+    id: 'bunker_note', kind: 'log', sprite: 'datapad', x: 160, y: 1210, logId: 'log_shelter', hidden: true,
+    label: { en: 'Note on the table', hi: 'मेज़ पर रखा नोट' }, visibleWhen: { flags: ['in_bunker'] },
+  },
+  {
+    id: 'bunker_kit', kind: 'item', sprite: 'crate', x: 180, y: 1210, item: 'medkit', hidden: true,
+    label: { en: 'Medical kit left for you', hi: 'आपके लिए छोड़ी मेडिकल किट' }, visibleWhen: { flags: ['in_bunker'] },
+  },
+  {
+    id: 'bunk', kind: 'decision', sprite: 'bench', x: 160, y: 1180, decisionId: 'bunker', hidden: true,
+    label: { en: 'Bunk', hi: 'बिस्तर' }, visibleWhen: { flags: ['in_bunker'], notFlags: ['bunker_rested'] },
+  },
+  {
+    id: 'bunker_exit', kind: 'passage', sprite: 'ladder', x: 190, y: 1190, hidden: true,
+    label: { en: 'Ladder to the surface', hi: 'ऊपर जाने की सीढ़ी' }, visibleWhen: { flags: ['in_bunker'] },
   },
   { id: 'outpost', kind: 'log', sprite: 'terminal', x: 1640, y: 620, logId: 'log_outpost', label: { en: 'Outpost 9 sensor hub', hi: 'आउटपोस्ट 9 सेंसर हब' } },
   { id: 'bridge', kind: 'decision', sprite: 'bridge', x: 1180, y: 650, decisionId: 'bridge', label: { en: 'Damaged suspension bridge', hi: 'क्षतिग्रस्त झूला पुल' }, visibleWhen: { notFlags: ['bridge_done'] } },

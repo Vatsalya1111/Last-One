@@ -4,6 +4,7 @@ import { useRuntime } from '../engine/runtimeStore';
 import type { ScenarioConfig } from '../engine/types';
 import { PX_PER_M } from '../engine/units';
 import { getScenario } from '../disasters/registry';
+import omega from '../disasters/facility/world3d';
 import crash from '../disasters/crashsite/world3d';
 import quake, { CEILING } from '../disasters/earthquake/world3d';
 import slide, { WEIR, mudFront, mudTop, riverLevel, terrain, weirTop } from '../disasters/landslide/world3d';
@@ -44,6 +45,7 @@ describe.each([
   ['crashsite', crash],
   ['earthquake', quake],
   ['landslide', slide],
+  ['facility', omega],
 ] as const)('3D %s map', (id, spec) => {
   const cfg = getScenario(id);
 
@@ -67,7 +69,7 @@ describe.each([
     const e = start(cfg, spec);
     expect(spec.barriers.map((b) => b.id)).toEqual(cfg.walls.filter((w) => w.id).map((w) => w.id));
     expect(spec.barriers.every((b) => e.check(b.while))).toBe(true);
-    useGame.getState().applyEffects({ flags: ['exit_clear', 'route_found', 'system_active'] });
+    useGame.getState().applyEffects({ flags: ['exit_clear', 'route_found', 'system_active', 'door_a_open', 'core_open'] });
     expect(spec.barriers.some((b) => e.check(b.while))).toBe(false);
   });
 
@@ -93,10 +95,10 @@ describe('earthquake rules in 3D', () => {
     expect(e.debrisImpact(230, 360)).toBe(false);
   });
 
-  it('offers tables only while the ground shakes', () => {
+  it('offers tables before the quake as well as during it', () => {
     const e = start(cfg, quake);
     const at = { x: 11.5, y: 0, z: 18 };
-    expect(nearestObject(e, quake, at)).toBeNull();
+    expect(nearestObject(e, quake, at)?.id).toBe('desk_lobby');
     e.shakeUntil = e.t + 5;
     expect(nearestObject(e, quake, at)?.id).toBe('desk_lobby');
   });
@@ -226,5 +228,60 @@ describe('landslide rules in 3D', () => {
     expect(e.hazard).toBeGreaterThan(9.5);
     expect(e.hazard).toBeLessThan(10.5);
     expect(cfg.hazard.rate).toBe(1.5);
+  });
+});
+
+describe('the bunker in the landslide', () => {
+  const cfg = getScenario('landslide');
+  const hatch = cfg.objects.find((o) => o.id === 'shelter')!;
+
+  it('opens into its own room in 3D, and reads its note in 2D', () => {
+    const flat = new DisasterEngine(cfg);
+    flat.interact(hatch);
+    expect(useRuntime.getState().modal?.type).toBe('log');
+
+    const e = start(cfg, slide);
+    let through = '';
+    e.on('passage', (o) => (through = (o as { id: string }).id));
+    e.interact(hatch);
+    expect(useRuntime.getState().modal).toBeNull();
+    expect(through).toBe('shelter');
+  });
+
+  it('is a dry room with everything in reach and a way out', () => {
+    const e = start(cfg, slide);
+    useGame.getState().applyEffects({ flags: ['in_bunker'] });
+    const { to } = slide.passages!.shelter;
+    expect(slide.indoors!(to[0], to[2])).toEqual({ x: hatch.x, y: hatch.y });
+    expect(mudTop(100, to[0], to[2])).toBe(-Infinity);
+    for (const id of ['bunker_note', 'bunker_kit', 'bunk', 'bunker_exit']) {
+      const [x, , z] = placeOf(slide, cfg.objects.find((o) => o.id === id)!);
+      expect(slide.indoors!(x, z), id).not.toBeNull();
+      const reached = [0, 0.8, 1.2, 1.6].some((r) => [0, 1, 2, 3, 4, 5, 6, 7].some((a) => {
+        const p = { x: x + Math.cos(a * 0.785) * r, y: 0, z: z + Math.sin(a * 0.785) * r };
+        return !slide.boxes.some((b) => inside(b, p.x, 0.9, p.z)) && nearestObject(e, slide, p)?.id === id;
+      }));
+      expect(reached, id).toBe(true);
+    }
+    const out = slide.passages!.bunker_exit.to;
+    expect(slide.indoors!(out[0], out[2])).toBeNull();
+  });
+
+  it('lets the slide pass while the player waits inside', () => {
+    const e = start(cfg, slide);
+    useGame.getState().applyEffects({ flags: ['in_bunker', 'rumble'], health: -40 });
+    e.hazardActive = true;
+    e.hazard = 20;
+    const before = health();
+    e.openDecision('bunker');
+    e.choose(cfg.decisions.bunker, 'wait');
+    expect(e.hazard).toBeGreaterThan(50);
+    expect(health()).toBeGreaterThan(before);
+  });
+
+  it('always starts the mission outside', () => {
+    useGame.getState().applyEffects({ flags: ['in_bunker'] });
+    new DisasterEngine(cfg);
+    expect(flags()).not.toContain('in_bunker');
   });
 });

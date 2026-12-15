@@ -9,3 +9,6 @@ backend/data/*.db
 .pytest_cache/
 backend/data/*.db-journal
 .claude/settings.local.json
+release/
+desktop/game/
+desktop/out/

@@ -20,7 +20,7 @@ import { toast } from '../../store/uiStore';
 import { logCompletion, logDecision } from '../../services/saveService';
 import { CARRY_CAPACITY, ITEMS, carryWeight, type ItemId } from '../../features/inventory/items';
 
-type EngineEvent = 'world' | 'teleport' | 'shake' | 'cover' | 'complete' | 'fail';
+type EngineEvent = 'world' | 'teleport' | 'shake' | 'cover' | 'passage' | 'complete' | 'fail';
 type Listener = (payload?: unknown) => void;
 
 /** Differences a renderer may need. The 2D scene uses none; the 3D world walks slower and has real water depth. */
@@ -38,6 +38,8 @@ export interface WorldRules {
   cover?: () => boolean;
   /** Timed events wait this many times longer. */
   clock?: number;
+  /** The world has rooms that passages lead to. */
+  rooms?: boolean;
 }
 
 const inRect = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -85,6 +87,8 @@ export class DisasterEngine {
     this.player = { ...cfg.spawn };
     const g = useGame.getState();
     this.travel();
+    // Every mission starts outside, also when the last visit ended in a shelter.
+    if (g.progress.flags.includes('in_bunker')) g.applyEffects({ clearFlags: ['in_bunker'] }, { silent: true });
     for (const k of ['health', 'energy', 'hydration', 'food'] as const) {
       const v = useGame.getState().progress[k];
       if (v < 30) g.applyEffects({ [k]: 30 - v }, { silent: true });
@@ -113,6 +117,7 @@ export class DisasterEngine {
       explored: this.explored(),
       modal: null,
       subtitle: null,
+      picked: null,
     });
   }
 
@@ -531,14 +536,21 @@ export class DisasterEngine {
       return;
     }
     const game = useGame.getState();
+    if (o.kind === 'passage' && this.world.rooms) {
+      if (o.effects) game.applyEffects(o.effects);
+      this.emit('passage', o);
+      return;
+    }
     switch (o.kind) {
       case 'item': {
         const items: ItemId[] = o.item ? Array(o.qty ?? 1).fill(o.item) : [];
-        game.applyEffects({ ...(o.effects ?? {}), items, flags: [...(o.effects?.flags ?? []), `got:${this.cfg.id}:${o.id}`] });
+        game.applyEffects({ ...(o.effects ?? {}), items, flags: [...(o.effects?.flags ?? []), `got:${this.cfg.id}:${o.id}`] }, { silent: true });
+        if (items.length) useRuntime.getState().set({ picked: { items, at: Date.now() } });
         if (o.text) this.orion(o.text);
         this.emit('world');
         break;
       }
+      case 'passage':
       case 'log': {
         const log = o.logId ? this.cfg.logs[o.logId] : undefined;
         if (!log) return;

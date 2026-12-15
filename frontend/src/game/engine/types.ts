@@ -70,6 +70,7 @@ export type ObjectKind =
   | 'decision' // opens a decision
   | 'goal' // reaching / interacting completes the mission
   | 'cover' // earthquake cover spot (protects while shaking)
+  | 'passage' // a way into or out of a room; where rooms can't be entered it reads its log instead
   | 'sign'; // flavour text only
 
 export type Sprite =

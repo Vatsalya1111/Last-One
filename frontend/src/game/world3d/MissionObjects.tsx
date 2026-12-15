@@ -114,6 +114,8 @@ const BAG: Part[] = [
   ['#3a4f6b', [0.26, 0.04, 0.19], [-0.15, 0.03, 0], [0, -0.3, 0]],
   ['#d8d2bf', [0.23, 0.035, 0.17], [-0.15, 0.065, 0], [0, -0.3, 0]],
 ];
+const NOTE: Part[] = [['#e4dcc4', [0.24, 0.008, 0.32], [0, 0.006, 0], [0, 0.35, 0]], ['#7c2f28', [0.03, 0.02, 0.03], [0.05, 0.015, -0.12]]];
+const KIT: Part[] = [['#b9b7ac', [0.42, 0.2, 0.3], [0, 0.1, 0]], [RED, [0.2, 0.01, 0.06], [0, 0.205, 0]], [RED, [0.06, 0.01, 0.2], [0, 0.206, 0]], [DARK, [0.14, 0.03, 0.04], [0, 0.12, 0.16]]];
 const ANCHOR: Part[] = [
   ['#3a3f42', [0.5, 0.8, 0.4], [0, 0.4, 0]],
   [YELLOW, [0.7, 0.12, 0.12], [0, 0.86, 0]],
@@ -242,6 +244,10 @@ function Look({ look, used }: { look: NonNullable<View['look']>; used: boolean }
       );
     case 'datapad':
       return <Parts parts={BAG} />;
+    case 'note':
+      return <Parts parts={NOTE} />;
+    case 'kit':
+      return used ? null : <Parts parts={KIT} />;
     case 'bridge':
       return <Parts parts={ANCHOR} />;
     case 'gate':
@@ -301,7 +307,7 @@ const SOLID: Partial<Record<ObjectLook, Vec3>> = {
   car: [2.45, 1.1, 1.05], crate: [0.26, 0.23, 0.58], locker: [0.45, 0.95, 0.25], terminal: [0.3, 0.8, 0.2], bridge: [0.3, 0.45, 0.25], beacon: [0.2, 3, 0.2],
   desk: [1.2, 0.47, 0.56], console: [0.78, 0.7, 0.35], bench: [1.1, 0.48, 0.45], pickup: [0.24, 0.5, 0.26], debris: [0.9, 0.2, 0.3],
 };
-const KIND_COLOR: Partial<Record<ObjectKind, string>> = { goal: '#7fc08a', decision: '#f0752e', item: '#ece8df', log: '#79cfdc', sign: '#939a9c', cover: '#5fb4e6' };
+const KIND_COLOR: Partial<Record<ObjectKind, string>> = { goal: '#7fc08a', decision: '#f0752e', item: '#ece8df', log: '#79cfdc', passage: '#7fc08a', sign: '#939a9c', cover: '#5fb4e6' };
 const MARKER_HEIGHT: Partial<Record<ObjectLook, number>> = { car: 3.1, door: 2.9, locker: 2.3, terminal: 2.1, gate: 1.9, bridge: 1.6, ladder: 2.7, crate: 1.1, datapad: 0.8, beacon: 7, desk: 1.35, bench: 2, hatch: 1, debris: 1.5, pickup: 1.9, cave: 2.2, shelf: 2.7, console: 2.1, person: 1.2, breach: 2.2 };
 
 function markerTexture(color: string) {
@@ -334,7 +340,7 @@ function Marker({ object, engine }: { object: MapObject; engine: DisasterEngine 
   useFrame(({ clock }) => {
     const at = sprite.parent!.position;
     const d = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
-    sprite.visible = d < range && (object.kind !== 'cover' || (engine.shaking && !useWorld.getState().under));
+    sprite.visible = d < (object.kind === 'cover' && !engine.shaking ? 8 : range) && (object.kind !== 'cover' || !useWorld.getState().under);
     sprite.material.opacity = Math.max(0, Math.min(1, (range - d) / 4));
     sprite.position.y = height + Math.sin(clock.elapsedTime * 2.2) * 0.06;
   });
@@ -397,6 +403,8 @@ export function MissionObjects({ engine, spec }: { engine: DisasterEngine; spec:
       const locked = !engine.check(near.requires);
       if (rt.prompt?.id !== near.id || rt.prompt.locked !== locked) rt.set({ prompt: { id: near.id, kind: near.kind, label: near.label, locked } });
     }
+    // Under a table, E means coming out again; useCover deals with it.
+    if (under) return;
     if (!takePress(!!near, !!player.action?.lock, dt) || !near) return;
     const [x, , z] = placeOf(spec, near);
     player.facing = Math.atan2(x - player.pos.x, z - player.pos.z);
@@ -408,7 +416,7 @@ export function MissionObjects({ engine, spec }: { engine: DisasterEngine; spec:
     const got = o.kind === 'item' && flags.includes(`got:${engine.cfg.id}:${o.id}`);
     const read = o.kind === 'log' && found.includes(o.logId ?? '');
     const { yaw, look = o.sprite } = spec.views?.[o.id] ?? {};
-    const half = look === 'none' || under === o.id ? undefined : SOLID[look === 'mast' ? 'beacon' : look];
+    const half = look === 'none' || look === 'note' || look === 'kit' || under === o.id ? undefined : SOLID[look === 'mast' ? 'beacon' : look];
     return (
       <group key={o.id} position={placeOf(spec, o)} rotation={[0, yaw ?? 0, 0]}>
         <Look look={look} used={got || read} />

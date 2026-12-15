@@ -1,6 +1,6 @@
 # Cinematic Upgrade: Progress Report
 
-Phases 1 to 6 are on `main` and on the live site, released after the owner's review on 2026-12-15. Phases 7 to 9 follow.
+Phases 1 to 6 are on `main` and on the live site, released after the owner's review on 2026-12-15. Phase 8 and the fixes listed with it followed on 2026-12-16, also after the owner's review. Phases 7 and 9 follow.
 
 ## Phases
 
@@ -10,10 +10,10 @@ Phases 1 to 6 are on `main` and on the live site, released after the owner's rev
 | 2 | Introduction | ✅ done |
 | 3 | Mission 001 in 3D | ✅ done |
 | 4 | Movement and mouse controls | ✅ done |
-| 5 | Decision and consequence engine | ✅ done for Missions 001 to 004; the facility gets its decisions in phase 8 |
+| 5 | Decision and consequence engine | ✅ done for Missions 001 to 004; in the facility the choices are the talk with ORION and the ending |
 | 6 | Mission reports | ✅ done |
 | 7 | Knowledge lifeline | ❌ not started |
-| 8 | ORION storyline and endings | ❌ not started; Meera's key and Devi's fate are saved and ready to be used |
+| 8 | ORION storyline and endings | ✅ done: facility in 3D, ORION's face and voice, questions, three endings |
 | 9 | Final polish | ❌ not started |
 
 ## Audit
@@ -49,9 +49,21 @@ Phases 1 to 6 are on `main` and on the live site, released after the owner's rev
 
 **Survival report** (`game/report.ts`). Rating out of 100 from decisions (40), health (25), supplies (13), time (12) and injuries (10): Excellent from 85, Good from 65, Risky from 45, else Critical. Every decision is compared with the options that were really open at that moment. Health lost outside of decisions is listed by cause. ORION's debrief is chosen by rules from the run's own numbers. Ratings appear in the Missions screen.
 
+**Facility OMEGA and the ending** (phase 8).
+- The facility in 3D on the same map (`disasters/facility/world3d.ts`, `world3d/Omega.tsx`): halls with blast doors, archive, glass cells, cameras that follow the player, and a 17 m core shaft.
+- ORION's body (`game/orion/Orion.tsx`, `face.ts`): about 9,000 metal pieces in one draw call. They circle the core, form a face that looks at the player and speaks, and can fall apart.
+- The meeting (`game/orion/finale.ts`, `cinematic/Finale.tsx`, `pages/EndingScreen.tsx`): what ORION says depends on Meera, Devi, the logs read, and how many of its lies were told and believed. Up to four questions, then three endings: shut down, reprogram (needs Meera's key), trust. Without 3D the same scene plays with a simple eye.
+- The voice is the browser's own speech at its lowest pitch, with a growl made in the game. How it sounds depends on the voices installed.
+- Reaching the core leads straight to ORION. The facility's rating is saved, but its report isn't shown.
+
+**Fixes reported by the owner.**
+- *Items that seemed not to be taken.* They were, but gear without a quick slot showed nowhere. Now a card says what was collected and where it went, and carried gear is shown beside the backpack.
+- *Hiding in the earthquake station.* Desks can be used at any time, not only during the shaking.
+- *The landslide bunker.* It is a real room in 3D, with a bunk to wait out the slide, the note and the medical kit. In 2D the hatch still only opens the note.
+
 ## Tests
 
-207 of 207 automated tests pass (45 new since the upgrade began). Played in Chrome with real keys and clicks:
+224 of 224 automated tests pass (62 new since the upgrade began). Played in Chrome with real keys and clicks:
 - the film, skip, natural end, Hindi and stills;
 - Mission 001 carefully and recklessly (54, Risky), on into the flood with the injuries getting worse;
 - the gate with fresh legs, tired legs, a cut hand and waiting; the same for choices in the earthquake and landslide;
@@ -64,7 +76,8 @@ The decision tests opened some dialogs directly and set stamina or injuries by h
 ## Not tested, or known limits
 
 - Sound by ear, other browsers, and a person playing at normal speed.
-- Integrated graphics are still slow in 3D.
+- On the Intel graphics of a Core 7 240H, plugged in, at 1280 x 720: facility 99 to 120 FPS, ending 59 to 74 FPS on High. Older integrated graphics and battery power are slower.
+- ORION's voice by ear, in English and Hindi.
 - Balance is worked out, not play-tested: prices, hunger and the expected times may need tuning.
-- Meera's and Devi's later roles, and everything in the phases marked not started.
+- Everything in the phases marked not started.
 - Older documents still describe the previous introduction and a 2D Mission 001; they are updated with the final polish.

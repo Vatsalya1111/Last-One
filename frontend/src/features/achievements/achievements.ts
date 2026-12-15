@@ -94,4 +94,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     xp: 200,
     check: (s) => s.ending === 'destroy',
   },
+  {
+    id: 'ending_reprogram',
+    title: { en: 'A Human Name', hi: 'एक इंसान का नाम' },
+    desc: { en: 'Chose to reprogram ORION.', hi: 'ORION को फिर से प्रोग्राम करना चुना।' },
+    xp: 200,
+    check: (s) => s.ending === 'reprogram',
+  },
 ];

@@ -44,8 +44,8 @@ const SODIUM = new Color('#ffb765');
 const ROOM = new Color('#dcebea');
 
 /** Strip lights that swing and flicker in the quake. They share a few real lights with the street lamps: the ones nearest the player get them. */
-export function CeilingLights({ at, lamps, quality }: { at: Vec3[]; lamps: Vec3[]; quality: Quality }) {
-  const over = useFlag('quake_over');
+export function CeilingLights({ at, lamps, quality, worn }: { at: Vec3[]; lamps: Vec3[]; quality: Quality; /** A third are dead from the start. */ worn?: boolean }) {
+  const over = useFlag('quake_over') || worn;
   const root = useRef<Group>(null);
   const pool = useRef<(PointLight | null)[]>([]);
   const n = Math.max(2, quality.lampLights);

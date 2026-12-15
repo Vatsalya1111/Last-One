@@ -6,14 +6,14 @@ import { useWorld } from '../../game/world3d/state';
 import { INJURIES } from '../../game/engine/consequences';
 import type { DisasterEngine } from '../../game/engine/DisasterEngine';
 import { useRuntime } from '../../game/engine/runtimeStore';
-import { CARRY_CAPACITY, carryWeight } from '../../features/inventory/items';
+import { CARRY_CAPACITY, ITEMS, carryWeight } from '../../features/inventory/items';
 import { CHAPTER_MAP } from '../../features/story/chapters';
 import { useGame } from '../../store/gameStore';
 import { useSettings } from '../../store/settingsStore';
 import { useT } from '../../locales/i18n';
 import type { DictKey } from '../../locales/en';
 import { voiceSupported } from '../../services/voice';
-import { Avatar } from '../ui';
+import { Avatar, ItemIcon } from '../ui';
 import { Compass, Minimap } from './Navigation';
 import QuickBar from './QuickBar';
 
@@ -199,6 +199,14 @@ function Prompt({ engine }: { engine: DisasterEngine }) {
   const { t, p } = useT();
   const prompt = useRuntime((s) => s.prompt);
   const captured = useWorld((s) => s.captured);
+  const hiding = useWorld((s) => s.under !== null);
+  const holding = useRuntime((s) => s.shaking);
+  if (hiding && !holding)
+    return (
+      <p className="hud-panel flex items-center gap-3 px-3 py-2 text-bone">
+        <span className="key !h-7 !min-w-7 !text-base">E</span> {t('hud.comeOut')}
+      </p>
+    );
   const obj = prompt && engine.cfg.objects.find((o) => o.id === prompt.id);
   if (prompt && obj) {
     return (
@@ -228,6 +236,37 @@ function Prompt({ engine }: { engine: DisasterEngine }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What was just picked up, what it is good for, and where it went. */
+function Picked() {
+  const { t, p } = useT();
+  const picked = useRuntime((s) => s.picked);
+  const slots = useGame((s) => s.progress.quickSlots);
+  useEffect(() => {
+    if (!picked) return;
+    const id = setTimeout(() => useRuntime.getState().picked === picked && useRuntime.getState().set({ picked: null }), 4200);
+    return () => clearTimeout(id);
+  }, [picked]);
+  const id = picked?.items[0];
+  const slot = id ? slots.indexOf(id) : -1;
+  return (
+    <AnimatePresence>
+      {picked && id && (
+        <motion.div key={picked.at} role="status" className="hud-panel absolute top-[58%] left-1/2 flex w-max max-w-[88vw] items-center gap-4 border-l-2 !border-l-accent px-4 py-3" initial={{ opacity: 0, x: '-50%', y: 14 }} animate={{ opacity: 1, x: '-50%', y: 0 }} exit={{ opacity: 0, x: '-50%' }} transition={{ duration: 0.25 }}>
+          <ItemIcon name={ITEMS[id].icon} color={ITEMS[id].color} size={34} />
+          <div className="leading-tight">
+            <p className="font-display text-2xl leading-none font-semibold text-bone">
+              {t('hud.got')}: {p(ITEMS[id].name)}
+              {picked.items.length > 1 && ` ×${picked.items.length}`}
+            </p>
+            <p className="mt-1.5 max-w-md text-bone/75">{p(ITEMS[id].desc)}</p>
+            <p className="mt-0.5 text-accent">{slot >= 0 ? t('hud.gotSlot', { n: slot + 1 }) : t('hud.gotBag')}</p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -286,6 +325,7 @@ export default function Hud({ engine, onChat, onPause, onInventory, onMap }: Pro
       </div>
 
       <MissionCard engine={engine} />
+      <Picked />
 
       <AnimatePresence>
         {warning && (

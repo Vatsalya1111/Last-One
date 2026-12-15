@@ -283,12 +283,12 @@ export function Scatter({ boxes, areas, height }: { boxes: Box[]; areas: World3D
     );
     const g = new BufferGeometry().setAttribute('position', blade);
     g.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 27 }, () => [0, 1, 0]).flat(), 3));
-    const mesh = new InstancedMesh(g, new MeshStandardMaterial({ color: '#6d6a45', roughness: 1, side: 2 }), 2600);
-    const chips = new InstancedMesh(new BoxGeometry(1, 0.6, 0.8), new MeshStandardMaterial({ color: '#6f6c66', roughness: 0.95 }), 420);
+    const mesh = new InstancedMesh(g, new MeshStandardMaterial({ color: '#6d6a45', roughness: 1, side: 2 }), areas.grass.length ? 2600 : 0);
+    const chips = new InstancedMesh(new BoxGeometry(1, 0.6, 0.8), new MeshStandardMaterial({ color: '#6f6c66', roughness: 0.95 }), areas.chips.length ? 420 : 0);
     const o = new Object3D();
     const tint = new Color();
     const solid = boxes.filter((b) => b.m !== 'mud' && b.size[1] > 0.35 && b.size[0] < 60 && !b.hidden && (!b.ghost || b.size[1] > 2));
-    const clear = (x: number, z: number) => !solid.some((b) => b.at[1] + b.size[1] / 2 > height(x, z) + 0.1 && Math.abs(x - b.at[0]) < b.size[0] / 2 && Math.abs(z - b.at[2]) < b.size[2] / 2);
+    const clear = (x: number, z: number) => !solid.some((b) => b.at[1] + b.size[1] / 2 > height(x, z) + 0.1 && b.at[1] - b.size[1] / 2 < height(x, z) + 2 && Math.abs(x - b.at[0]) < b.size[0] / 2 && Math.abs(z - b.at[2]) < b.size[2] / 2);
     const spot = (list: number[][]): [number, number] => {
       const size = list.map(([x0, x1, z0, z1]) => (x1 - x0) * (z1 - z0));
       for (;;) {

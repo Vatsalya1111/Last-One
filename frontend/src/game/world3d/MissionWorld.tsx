@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { DisasterEngine } from '../engine/DisasterEngine';
 import { useRuntime } from '../engine/runtimeStore';
+import type { MapObject } from '../engine/types';
 import { PX_PER_M } from '../engine/units';
+import { sfx } from '../../services/audio';
 import { useGame } from '../../store/gameStore';
 import type { Graphics } from '../../store/settingsStore';
 import { BarrierView } from './Barriers';
@@ -15,6 +17,7 @@ import { FloatingDebris, FloodWater } from './FloodWater';
 import { Glows } from './Glows';
 import { Hillside, Pines } from './Hillside';
 import { MissionObjects, NameBoard } from './MissionObjects';
+import { OmegaFacility } from './Omega';
 import { PlayerCharacter } from './PlayerCharacter';
 import { PlayerController, type PlayerRules } from './PlayerController';
 import { CeilingLights, Fissures, LabWindows, SampleShelves, Shaking } from './Quake';
@@ -47,10 +50,12 @@ function LiveWires({ engine, spec }: { engine: DisasterEngine; spec: World3DSpec
               <meshStandardMaterial color="#0c0d0e" roughness={0.6} />
             </mesh>
           ))}
-          <mesh position={[-w / 2 + 0.2, 2.2, 0.5]} rotation={[0.2, 0, -0.5]} castShadow>
-            <cylinderGeometry args={[0.1, 0.13, 5.6, 8]} />
-            <meshStandardMaterial color="#4a3b2b" roughness={0.95} />
-          </mesh>
+          {!spec.roof && (
+            <mesh position={[-w / 2 + 0.2, 2.2, 0.5]} rotation={[0.2, 0, -0.5]} castShadow>
+              <cylinderGeometry args={[0.1, 0.13, 5.6, 8]} />
+              <meshStandardMaterial color="#4a3b2b" roughness={0.95} />
+            </mesh>
+          )}
           <group ref={sparks}>
             {[-0.9, -0.1, 0.8, 1.3].map((x, i) => (
               <mesh key={x} position={[x, 0.14, Math.sin(i * 1.7) * 0.3]}>
@@ -94,7 +99,8 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
       pace: () => engine.pace,
       onHardLanding: (v) => engine.strike('fall', Math.round((v - 8) * 3), v > 13 ? ['leg'] : []),
       step: ({ dt, moving, sprinting }) => {
-        engine.update(dt, player.pos.x * PX_PER_M, player.pos.z * PX_PER_M, moving, sprinting);
+        const at = spec.indoors?.(player.pos.x, player.pos.z) ?? { x: player.pos.x * PX_PER_M, y: player.pos.z * PX_PER_M };
+        engine.update(dt, at.x, at.y, moving, sprinting);
         // Compass and map arrow follow the camera, as the player steers by it.
         engine.heading = Math.atan2(-Math.cos(view.yaw), -Math.sin(view.yaw));
       },
@@ -122,6 +128,15 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
         useWorld.setState({ under: null });
         player.warp = world.at(x, y);
       }),
+      engine.on('passage', (p) => {
+        const way = spec.passages?.[(p as MapObject).id];
+        if (!way) return;
+        useGame.getState().applyEffects({ flags: way.enter ? [way.enter] : [], clearFlags: way.leave ? [way.leave] : [] }, { silent: true });
+        player.warp = way.to;
+        Object.assign(view, { yaw: way.yaw, pitch: 0.12 });
+        player.facing = way.yaw + Math.PI;
+        sfx('hatch');
+      }),
       engine.on('fail', () => {
         player.action = { clip: 'death', left: 1e6, lock: true };
       }),
@@ -133,7 +148,7 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
       engine.run([{ type: 'orion', text: cfg.intro }]);
     }
     return () => off.forEach((f) => f());
-  }, [engine, world, cfg, ready]);
+  }, [engine, spec, world, cfg, ready]);
 
   return (
     <Stage graphics={graphics} paused={paused} water={world.water}>
@@ -172,6 +187,12 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
               {spec.pits && <Fissures engine={engine} pits={spec.pits} quality={quality} />}
             </>
           )}
+          {cfg.hazard.kind === 'lockdown' && (
+            <>
+              <OmegaFacility engine={engine} quality={quality} />
+              {spec.lights && <CeilingLights at={spec.lights} lamps={world.bulbs} quality={quality} worn />}
+            </>
+          )}
           {cfg.hazard.kind === 'landslide' && (
             <>
               <SlideSound engine={engine} />
@@ -198,7 +219,7 @@ export default function MissionWorld({ engine, spec, graphics }: { engine: Disas
           {cfg.theme.rain && (
             <>
               <Storm engine={engine} />
-              <WeatherSystem drops={Math.round(quality.rain * 1.6)} />
+              <WeatherSystem drops={Math.round(quality.rain * 1.6)} dry={() => !!spec.indoors?.(player.pos.x, player.pos.z)} />
             </>
           )}
           <PlayerController rules={world.rules}>

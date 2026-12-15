@@ -6,7 +6,7 @@ import { useWorld } from './state';
 const AREA = new Vector3(26, 14, 26);
 
 /** Rain streaks that wrap around the camera; all movement happens in the vertex shader. */
-export function WeatherSystem({ drops }: { drops: number }) {
+export function WeatherSystem({ drops, dry }: { drops: number; /** No rain while this holds. */ dry?: () => boolean }) {
   const ref = useRef<LineSegments>(null);
   const { geometry, material } = useMemo(() => {
     const seed = new Float32Array(drops * 6);
@@ -47,6 +47,7 @@ export function WeatherSystem({ drops }: { drops: number }) {
     [geometry, material],
   );
   useFrame(({ camera }, dt) => {
+    if (ref.current) ref.current.visible = !dry?.();
     if (!useWorld.getState().paused) material.uniforms.time.value += Math.min(dt, 0.1);
     material.uniforms.eye.value.copy(camera.position);
   });

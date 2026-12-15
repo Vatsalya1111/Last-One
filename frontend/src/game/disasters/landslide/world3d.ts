@@ -39,8 +39,13 @@ const river = (x: number) => RIVER.deep * (1 - smoothstep(0.72, 1.15, Math.abs(x
 export const terrain = makeTerrain((x, z) => slope(x, z) - gully(x, z) - river(x), [-45, 155, -55, 105], 1);
 export const weirTop = slope(RIVER.x0 - 0.5, WEIR.z0) + 0.05;
 
+/** The bunker under the hatch: a room of its own, built beyond the edge of the map. */
+const ROOM = { x0: 5, x1: 14, z0: 146, z1: 152, h: 2.7 };
+const inRoom = (x: number, z: number) => x > ROOM.x0 - 2 && x < ROOM.x1 + 2 && z > ROOM.z0 - 2 && z < ROOM.z1 + 2;
+
 function surface(px: number, py: number) {
   const [x, z] = [px * M, py * M];
+  if (inRoom(x, z)) return 0;
   // Over the river, "the ground" is the height of its banks; the weir is the only place to stand.
   if (x > RIVER.x0 - 0.5 && x < RIVER.x1 + 0.5) return z > WEIR.z0 && z < WEIR.z1 ? weirTop : slope(x, z);
   return terrain.at(x, z);
@@ -169,6 +174,47 @@ const GATE = { x: 106, z0: 29, z1: 36 };
   boards.push({ text: { en: 'OMEGA', hi: 'OMEGA' }, at: [GATE.x - 0.54, g + 5.9, cz], yaw: -Math.PI / 2, width: 4 });
 }
 
+// ------------------------------------------------------------------ bunker
+{
+  const { x0, x1, z0, z1, h } = ROOM;
+  const t = 0.5;
+  boxes.push(
+    block('concrete', x0 - t, x1 + t, -0.6, 0, z0 - t, z1 + t), block('concrete', x0 - t, x1 + t, h, h + 0.6, z0 - t, z1 + t),
+    block('concrete', x0 - t, x0, 0, h, z0 - t, z1 + t), block('concrete', x1, x1 + t, 0, h, z0 - t, z1 + t),
+    block('concrete', x0, x1, 0, h, z0 - t, z0), block('concrete', x0, x1, 0, h, z1, z1 + t),
+    // Beams and a pipe under the ceiling
+    ...[7, 9.5, 12].map((x) => block('trim', x - 0.1, x + 0.1, h - 0.2, h, z0, z1, { ghost: true })), block('trim', x0, x1, h - 0.34, h - 0.26, z0 + 0.2, z0 + 0.28, { ghost: true }),
+    // Two-storey bunks along the north wall, and one against the west wall
+    ...[[5.9, 7.9], [8.1, 10.1], [10.3, 12.3]].flatMap(([a, b]) => [
+      ...[0.42, 1.5].flatMap((y) => [block('boards', a, b, y - 0.06, y, z0 + 0.02, z0 + 0.95, { ghost: true }), block('lining', a + 0.05, b - 0.05, y, y + 0.1, z0 + 0.05, z0 + 0.9, { ghost: true }), block('paint', a + 0.1, a + 0.5, y + 0.1, y + 0.19, z0 + 0.15, z0 + 0.8, { ghost: true })]),
+      ...[a, b].flatMap((x) => [z0 + 0.04, z0 + 0.92].map((z) => block('trim', x - 0.03, x + 0.03, 0, 1.95, z - 0.03, z + 0.03, { ghost: true }))),
+      block('trim', a, b, 0, 1.6, z0, z0 + 0.95, { hidden: true }),
+    ]),
+    // Table with a radio that was switched off on purpose, stools, shelves with empty tins
+    block('boards', 7.6, 10.6, 0.72, 0.78, z1 - 1.05, z1 - 0.2), block('trim', 7.7, 7.78, 0, 0.72, z1 - 1, z1 - 0.25), block('trim', 10.42, 10.5, 0, 0.72, z1 - 1, z1 - 0.25),
+    block('trim', 8.3, 8.75, 0.78, 1.02, z1 - 0.6, z1 - 0.3, { ghost: true }), block('glass', 8.34, 8.55, 0.84, 0.96, z1 - 0.62, z1 - 0.6, { ghost: true }),
+    ...[7.2, 11].map((x) => block('boards', x - 0.17, x + 0.17, 0, 0.45, z1 - 1.1, z1 - 0.76)),
+    ...[0.5, 1.1, 1.7].flatMap((y) => [block('boards', x0, x0 + 0.35, y - 0.04, y, 149, 151.4, { ghost: true }), ...[149.2, 149.5, 150.1, 150.9].map((z, i) => block(i % 2 ? 'scorch' : 'paint', x0 + 0.08, x0 + 0.22, y, y + 0.14, z - 0.06, z + 0.06, { ghost: true }))]),
+    block('trim', x0, x0 + 0.35, 0, 1.8, 149, 151.4, { hidden: true }),
+    // Thirty-one days, counted on the wall
+    ...Array.from({ length: 31 }, (_, i) => {
+      const [g, k] = [Math.floor(i / 5), i % 5];
+      const x = 8.1 + g * 0.5;
+      return k === 4 ? { m: 'paint' as const, size: [0.42, 0.018, 0.01] as Vec3, at: [x + 0.14, 1.62, z1 - 0.006] as Vec3, rot: [0, 0, 0.5] as Vec3, ghost: true } : block('paint', x + k * 0.08, x + k * 0.08 + 0.018, 1.5, 1.74, z1 - 0.012, z1, { ghost: true });
+    }),
+    // Ladder up to the hatch
+    ...[148.75, 149.25].map((z) => block('trim', x1 - 0.2, x1 - 0.14, 0, h, z - 0.03, z + 0.03, { ghost: true })), ...Array.from({ length: 8 }, (_, i) => block('trim', x1 - 0.19, x1 - 0.15, 0.3 + i * 0.32, 0.34 + i * 0.32, 148.75, 149.25, { ghost: true })),
+    block('scorch', x1 - 1.1, x1 - 0.1, h - 0.03, h + 0.01, 148.5, 149.5, { ghost: true }),
+  );
+  glows.push({ color: '#ffc987', size: [0.5, 0.06, 0.16], at: [9.5, h - 0.26, 149.4], light: 9, out: [0, -0.35, 0] }, { color: '#ff3a2a', size: [0.06, 0.06, 0.06], at: [x1 - 0.03, 2.2, 148.4] });
+}
+/** Moves an object of the map to a place in the bunker. */
+const inBunker = (id: string, x: number, z: number, up = 0): Vec3 => {
+  const o = cfg.objects.find((b) => b.id === id)!;
+  return [x - o.x * M, up, z - o.y * M];
+};
+const HATCH = cfg.objects.find((o) => o.id === 'shelter')!;
+
 // ------------------------------------------------------------------- edges
 const wall = (x0: number, x1: number, z0: number, z1: number) => block('trim', x0, x1, -8, 40, z0, z1, { hidden: true });
 boxes.push(wall(-1, 0.4, -2, D + 2), wall(W - 0.4, W + 1, -2, D + 2), wall(-1, W + 1, -1, 0.5), wall(-1, W + 1, D - 0.5, D + 1));
@@ -242,7 +288,16 @@ const spec: World3DSpec = {
     omega: { look: 'mast' },
     outpost: { yaw: -0.5 },
     shelter: { yaw: 0.4 },
+    bunker_note: { off: inBunker('bunker_note', 9.3, ROOM.z1 - 0.7, 0.78), look: 'note' },
+    bunker_kit: { off: inBunker('bunker_kit', 10.1, ROOM.z1 - 0.6, 0.78), look: 'kit' },
+    bunk: { off: inBunker('bunk', 6.9, ROOM.z0 + 0.7), look: 'none' },
+    bunker_exit: { off: inBunker('bunker_exit', ROOM.x1 - 0.3, 149), look: 'none' },
   },
+  passages: {
+    shelter: { to: [ROOM.x1 - 1.3, 0.06, 149], yaw: Math.PI / 2, enter: 'in_bunker' },
+    bunker_exit: { to: on(HATCH.x * M + 1.7, HATCH.y * M, 0.06), yaw: 0, leave: 'in_bunker' },
+  },
+  indoors: (x, z) => (inRoom(x, z) ? { x: HATCH.x, y: HATCH.y } : null),
   boards,
   glows,
 };

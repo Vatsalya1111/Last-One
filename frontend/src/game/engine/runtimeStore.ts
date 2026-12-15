@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Decision, ObjectKind, Outcome, ScenarioConfig } from './types';
 import type { L } from '../../locales/i18n';
 import type { Report } from '../report';
+import type { ItemId } from '../../features/inventory/items';
 
 export type Modal =
   | null
@@ -35,6 +36,8 @@ export interface RuntimeState {
   /** Decisions made and logs read in this mission, out of all there are. */
   explored: { done: number; total: number };
   selectedSlot: number;
+  /** What was just picked up, for the card that shows where it went. */
+  picked: { items: ItemId[]; at: number } | null;
   subtitle: { text: string; tone: 'calm' | 'warn' | 'cold' } | null;
   modal: Modal;
   set: (p: Partial<RuntimeState>) => void;
@@ -59,6 +62,7 @@ export const useRuntime = create<RuntimeState>((set) => ({
   lightOn: true,
   explored: { done: 0, total: 0 },
   selectedSlot: 0,
+  picked: null,
   subtitle: null,
   modal: null,
   set: (p) => set(p),
