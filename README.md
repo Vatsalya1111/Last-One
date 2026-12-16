@@ -87,4 +87,4 @@ Main menu → **3D test area** opens the prototype of the third-person version. 
 | [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Vercel + Render |
 | [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) | What was built, tested and fixed, per phase |
 | [docs/FUTURE_ROADMAP.md](docs/FUTURE_ROADMAP.md) | What comes next |
-| [CLAUDE_CONTEXT.md](CLAUDE_CONTEXT.md) | Short context for future AI-assisted sessions |
+| [CONTEXT.md](CONTEXT.md) | Short context for future AI-assisted sessions |

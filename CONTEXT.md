@@ -1,4 +1,4 @@
-# CLAUDE_CONTEXT — LAST ONE: The Final Survivor
+# CONTEXT — LAST ONE: The Final Survivor
 
 Concise context for future sessions. Keep it in step with the code. Last updated: 2026-12-15.
 

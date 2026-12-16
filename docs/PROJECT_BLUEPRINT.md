@@ -58,7 +58,7 @@ frontend/
   src/styles/index.css
   vite.config.ts  vercel.json  .env.example
 docs/                         this folder
-README.md  CLAUDE_CONTEXT.md
+README.md  CONTEXT.md
 ```
 
 ## 7. Database structure

@@ -70,4 +70,4 @@ Write `_call_<provider>(body) -> str | None` in `orion.py` with the same contrac
 ## Verification status
 
 - Verified: scripted replies on the dashboard and in-game (EN), Hindi UI, the backend `no-llm` path, the frontend fallback when the backend is down.
-- Not verified: live LLM replies (no API key was available during development). See CLAUDE_CONTEXT.md.
+- Not verified: live LLM replies (no API key was available during development). See CONTEXT.md.
